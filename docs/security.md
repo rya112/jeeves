@@ -1,0 +1,55 @@
+# Segurança do app e dos dados
+
+O que o Jeeves protege, como, e o que fica de fora. Para avisar sobre uma falha, veja o [SECURITY.md](../SECURITY.md).
+
+## O que há para proteger
+
+- **O acesso à conta Google** (o token). O mais importante, e limitado: as três permissões são só de leitura.
+- **A última leitura**: títulos e horários dos eventos, títulos e datas das tarefas e nomes dos calendários.
+- **O próprio app**: que o APK instalado seja o que saiu deste código.
+
+## O acesso ao Google
+
+- O login é do Android. O app não vê a senha e **não grava o token**: ele pede um ao Google Play Services a cada leitura e o descarta no fim.
+- O token só vai no cabeçalho dos pedidos ao Google. Ele não aparece em log nem nas mensagens de erro.
+- Os endereços são fixos no código, só por HTTPS, só com as autoridades certificadoras do sistema e sem seguir redirecionamento.
+- O app pede só os campos que mostra. Descrição, local, links e e-mails de convidados não são baixados.
+- **Desvincular** cancela o acesso no Google e apaga a cópia do celular. Se o Google não confirmar, o app diz onde retirar o acesso à mão.
+
+## Os dados no celular
+
+- Ficam em dois arquivos na área privada do app, que outros apps não leem, e fora do backup do Android e da cópia para um celular novo.
+- O Android guarda esses arquivos cifrados até o primeiro desbloqueio depois de ligar o celular. O app não acrescenta outra camada de cifra: a chave ficaria no mesmo aparelho e não protegeria de quem já tem o celular desbloqueado ou acesso de root.
+- O APK de teste e o publicado **não são depuráveis**: um computador ligado por USB não abre os arquivos do app. Só a versão usada no emulador do CI é.
+- O texto dos avisos é montado na hora de avisar; não fica guardado no sistema antes disso.
+- Quem vem da versão web: na primeira abertura, o app apaga o que ela guardou (armazenamento do WebView e textos dos avisos agendados).
+
+## A tela de bloqueio
+
+Os avisos mostram títulos de eventos e tarefas. Se o celular estiver com **ocultar conteúdo sensível** ligado para a tela de bloqueio, aparece só "Resumo da manhã" ou "Check-in da noite". Sem essa opção, o Android mostra o texto inteiro: a escolha fica em Configurações › Notificações.
+
+## O que outros apps alcançam
+
+Só a tela principal pode ser aberta de fora, sem receber dados. O alarme dos avisos é interno. As bibliotecas do Google e do AndroidX expõem mais dois componentes, que só o sistema e o Google Play Services podem chamar.
+
+O CI compara as permissões e os componentes expostos de cada APK com uma lista fechada (`scripts/check-apk.sh`). Se uma biblioteca trouxer algo a mais, o CI falha.
+
+| Permissão | Para quê |
+|---|---|
+| Internet | Ler a agenda e as tarefas do Google |
+| Notificações | Mostrar os avisos, se a pessoa ligar |
+| Alarme exato | Avisar na hora certa, se a pessoa permitir |
+| Iniciar com o celular | Reagendar o aviso depois de reiniciar |
+
+## A cadeia de build
+
+- Actions fixadas por SHA; o Gradle, por checksum.
+- Bibliotecas em versões exatas (`gradle/libs.versions.toml`), só dos repositórios do Google e do Maven Central, com atualização semanal pelo Dependabot.
+- O CI procura segredos no código (gitleaks). A chave de teste é um segredo do repositório; a de publicação só existirá no ambiente `release`.
+- A assinatura é conferida contra o certificado registrado antes de publicar ([versões](release.md)).
+
+## O que fica de fora
+
+- Celular com root, ou desbloqueado na mão de outra pessoa.
+- Falhas do Android ou do Google Play Services.
+- O que outros apps com acesso às notificações leem delas: quem dá esse acesso é a pessoa, nas configurações do Android.

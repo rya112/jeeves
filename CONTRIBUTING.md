@@ -19,31 +19,21 @@ Estes limites fazem parte do projeto e não estão em discussão:
 
 ## Preparar o ambiente
 
-Requer Node 26 (veja `.nvmrc`). Para o APK, também o JDK 21 e o Android SDK.
-
-```bash
-npm ci
-npm run dev -w @jeeves/app   # o app no navegador, com dados de exemplo
-```
-
-No navegador, o app roda com uma agenda e tarefas de exemplo; as partes nativas (avisos e Google) só funcionam no Android.
+Requer o JDK 21 e o Android SDK; o Android Studio traz os dois. Para mexer só nas regras (`core`), basta o JDK.
 
 ## Antes de abrir o PR
 
 ```bash
-npm run lint        # Biome (npm run format corrige a formatação)
-npm run typecheck   # tsc em todos os pacotes
-npm test            # Vitest
-npm run build       # build do app
+./gradlew ktlintCheck :core:test :app:lintRelease
 ```
 
-O CI roda tudo isso, gera o APK de teste e faz um teste de fumaça no emulador Android. O PR só entra com o CI verde.
+`./gradlew ktlintFormat` corrige a formatação. O CI roda tudo isso, gera o APK de teste e faz um teste de fumaça no emulador Android. O PR só entra com o CI verde.
 
 ## Como o código é organizado
 
-- `packages/core`: regras puras (datas, agenda, tarefas, avisos), sem I/O. Não depende de nada. Regras novas entram aqui, com teste em `packages/core/test`.
-- `packages/app`: telas (Preact), avisos e plugins nativos. Testes em `packages/app/test`.
-- `test/architecture.test.ts` confere as regras de dependência entre os pacotes.
+- `core`: regras puras (agenda, tarefas, avisos, respostas do Google), sem Android e sem rede. Regras novas entram aqui, com teste.
+- `app`: telas em Compose (`ui/`), login e conexão (`GoogleClient.kt`), arquivos (`Store.kt`), alarme e notificação (`Reminders.kt`). O `AppModel.kt` liga tudo às telas.
+- Permissão ou componente exposto novo precisa entrar na lista de `scripts/check-apk.sh` e em [docs/security.md](docs/security.md).
 
 ## Estilo
 

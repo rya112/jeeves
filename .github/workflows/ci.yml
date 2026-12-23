@@ -17,52 +17,23 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  checks:
-    name: lint, typecheck, test, build
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version-file: .nvmrc
-          cache: npm
-      - run: npm ci --no-audit --no-fund
-      - run: npm run lint
-      - run: npm run typecheck
-      - run: npm test
-      - run: npm run build
-
   android:
-    name: android (APK + emulator)
+    name: lint, test, APK and emulator
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version-file: .nvmrc
-          cache: npm
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: '21'
       # Also validates the checksum of gradle-wrapper.jar.
       - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
-      - run: npm ci --no-audit --no-fund
-      - name: build web + cap sync
-        run: npm run android:sync --workspace @jeeves/app
-        env:
-          # Shown in the app's footer, to know which APK is installed.
-          JEEVES_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
-          JEEVES_PR: ${{ github.event.pull_request.number }}
-      # Fixed debug key (scripts/create-debug-key.sh): one test APK installs over the previous
+      # Fixed test key (scripts/create-debug-key.sh): one test APK installs over the previous
       # one. Without the secret (Dependabot, forks), Gradle generates a new key.
-      - name: fixed debug key
+      - name: fixed test key
         env:
           JEEVES_DEBUG_KEYSTORE_B64: ${{ secrets.JEEVES_DEBUG_KEYSTORE_B64 }}
         run: |
@@ -73,36 +44,38 @@ jobs:
           fi
           mkdir -p "$HOME/.android"
           base64 -d <<<"$JEEVES_DEBUG_KEYSTORE_B64" > "$HOME/.android/debug.keystore"
-      - name: debug APK
-        working-directory: packages/app/android
-        run: ./gradlew assembleDebug --no-daemon
-      - name: APK manifest (only the expected permissions, no cloud backup, HTTPS only)
-        run: ./packages/app/scripts/check-apk.sh packages/app/android/app/build/outputs/apk/debug/app-debug.apk
-      # The same build as the release workflow, signed with a throwaway key.
-      - name: release APK
-        working-directory: packages/app/android
-        run: ./gradlew assembleRelease --no-daemon
-      - name: sign and check the release APK
+      - name: format, tests, Android lint and APKs
+        run: ./gradlew ktlintCheck :core:test :app:lintRelease :app:assembleDebug :app:assembleRelease -PjeevesTestKey --continue
+        env:
+          # Shown in Settings, to know which APK is installed.
+          JEEVES_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
+          JEEVES_PR: ${{ github.event.pull_request.number }}
+      - name: what goes into the APKs (permissions, exported components, backup, HTTPS only)
+        run: |
+          set -eu
+          ./scripts/check-apk.sh app/build/outputs/apk/debug/app-debug.apk debug
+          ./scripts/check-apk.sh app/build/outputs/apk/release/app-release.apk
+          mkdir -p output && cp app/build/outputs/apk/release/app-release.apk output/jeeves-test.apk
+      # The signing of the release workflow, with a throwaway key.
+      - name: sign as a published version
         run: |
           set -eu
           export JEEVES_KEYSTORE_PASSWORD="$(openssl rand -hex 16)"
           keytool -genkeypair -keystore "$RUNNER_TEMP/throwaway.p12" -storetype PKCS12 \
             -storepass:env JEEVES_KEYSTORE_PASSWORD -alias jeeves -keyalg RSA -keysize 2048 \
             -validity 1 -dname 'CN=throwaway'
-          fingerprint="$(./packages/app/scripts/sign-apk.sh \
-            packages/app/android/app/build/outputs/apk/release/app-release-unsigned.apk \
-            "$RUNNER_TEMP/throwaway.p12" "$RUNNER_TEMP/app-release.apk")"
+          fingerprint="$(./scripts/sign-apk.sh output/jeeves-test.apk "$RUNNER_TEMP/throwaway.p12" "$RUNNER_TEMP/app-release.apk")"
           # The same comparison as release.yml, with the fingerprint as keytool sees it.
           expected="$(keytool -list -v -keystore "$RUNNER_TEMP/throwaway.p12" -storetype PKCS12 \
             -storepass:env JEEVES_KEYSTORE_PASSWORD -alias jeeves |
             sed -n 's/^[[:space:]]*SHA256: //p' | tr -d ':' | tr 'A-F' 'a-f')"
           echo "certificate: $fingerprint"
           [ "$fingerprint" = "$expected" ] || { echo "apksigner ($fingerprint) and keytool ($expected) do not match"; exit 1; }
-          ./packages/app/scripts/check-apk.sh "$RUNNER_TEMP/app-release.apk" release
+          ./scripts/check-apk.sh "$RUNNER_TEMP/app-release.apk"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: jeeves-debug-apk
-          path: packages/app/android/app/build/outputs/apk/debug/app-debug.apk
+          name: jeeves-test-apk
+          path: output/jeeves-test.apk
           if-no-files-found: error
           retention-days: 14
       - name: enable KVM for the emulator
@@ -118,12 +91,15 @@ jobs:
           arch: x86_64
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          script: ./packages/app/scripts/emulator-smoke-test.sh packages/app/android/app/build/outputs/apk/debug/app-debug.apk ${{ runner.temp }}/app-release.apk
+          script: ./scripts/emulator-smoke-test.sh app/build/outputs/apk/debug/app-debug.apk output/jeeves-test.apk
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: emulator
-          path: emulator/
+          name: reports
+          path: |
+            emulator/
+            app/build/reports/lint-results-release.html
+            core/build/reports/tests/
           if-no-files-found: ignore
           retention-days: 7
 
@@ -157,11 +133,18 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
       - uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
-          languages: javascript-typescript, actions
+          languages: java-kotlin, actions
+          build-mode: manual
           queries: security-extended
           config-file: ./.github/codeql/codeql-config.yml
+      # Kotlin is only analysed while it compiles.
+      - run: ./gradlew :app:compileReleaseKotlin --no-build-cache
       - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
 
   dependency-review:

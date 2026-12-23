@@ -1,0 +1,33 @@
+package io.github.rya112.jeeves.ui
+
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.addPathNodes
+import androidx.compose.ui.unit.dp
+
+/** Line icons on a 24 by 24 grid; the colour comes from where they are used. */
+object Icons {
+    val Today =
+        icon("M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4")
+    val Tasks = icon("M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01")
+    val Settings = icon("M4 7h9M17 7h3M4 17h3M11 17h9M15 5a2 2 0 1 0 0 4 2 2 0 0 0 0-4M9 15a2 2 0 1 0 0 4 2 2 0 0 0 0-4")
+    val Account = icon("M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8M4 20c.5-3.5 4-5 8-5s7.5 1.5 8 5")
+    val Next = icon("M9 6l6 6-6 6")
+    val Refresh = icon("M20 11a8 8 0 1 0-2 6M20 5v6h-6")
+    val Calendar = icon("M6 5h12a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2M4 10h16M8 3v4M16 3v4")
+    val Bell = icon("M6 16v-5a6 6 0 0 1 12 0v5l2 2H4zM10 21h4")
+
+    private fun icon(path: String): ImageVector =
+        ImageVector
+            .Builder(defaultWidth = 24.dp, defaultHeight = 24.dp, viewportWidth = 24f, viewportHeight = 24f)
+            .addPath(
+                pathData = addPathNodes(path),
+                stroke = SolidColor(Color.Black),
+                strokeLineWidth = 2f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round,
+            ).build()
+}

@@ -1,6 +1,6 @@
 # Jeeves
 
-Um assistente pessoal para Android. Por enquanto, ele reúne os compromissos e as tarefas do Google do dia e avisa de manhã e à noite. **Só lê:** não muda nada na sua agenda nem nas suas tarefas. Sem servidor e sem rastreamento.
+Um assistente pessoal para Android, em Kotlin. Por enquanto, ele reúne os compromissos e as tarefas do Google do dia e avisa de manhã e à noite. **Só lê:** não muda nada na sua agenda nem nas suas tarefas. Sem servidor e sem rastreamento.
 
 ## O que faz
 
@@ -24,24 +24,22 @@ O APK sai em [Releases](https://github.com/rya112/jeeves/releases), para Android
 - A agenda e as tarefas vêm direto do Google para o celular, com permissão só de leitura. A última leitura fica na área privada do app; desvincular apaga.
 - O app não vê a sua senha nem guarda o token de acesso: quem cuida do login é o Android.
 
-A tabela completa do que sai do aparelho está em [docs/architecture.md](docs/architecture.md#o-que-sai-do-aparelho).
+O que sai do aparelho está em [docs/architecture.md](docs/architecture.md#o-que-sai-do-aparelho); como os dados são protegidos, em [docs/security.md](docs/security.md).
 
 ## Desenvolvimento
 
-Requer Node 26 (veja `.nvmrc`).
+Requer o JDK 21 e o Android SDK (o Android Studio traz os dois).
 
 ```
-packages/core   regras puras: datas, agenda, tarefas e avisos (sem I/O)
-packages/app    o app (Preact + Vite; Android com Capacitor)
+core   regras puras: agenda, tarefas, avisos e leitura das respostas do Google
+app    o app: telas (Compose), login, conexão, arquivos e alarme
 ```
 
 ```bash
-npm ci
-npm run lint        # Biome
-npm run typecheck   # tsc em todos os pacotes
-npm test            # Vitest
-npm run build       # build do app
-npm run dev -w @jeeves/app   # o app no navegador, com dados de exemplo
+./gradlew ktlintCheck         # formatação (ktlintFormat corrige)
+./gradlew :core:test          # testes
+./gradlew :app:lintRelease    # lint do Android
+./gradlew :app:assembleDebug  # APK para o emulador
 ```
 
 ## Contribuir

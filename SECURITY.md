@@ -34,7 +34,9 @@ Interessam principalmente:
 - outro app do celular conseguir ler ou mudar os dados do Jeeves;
 - o APK publicado: assinatura, checksum, ou a cadeia de build e release ([docs/release.md](docs/release.md)).
 
+As proteções que já existem estão em [docs/security.md](docs/security.md).
+
 Ficam de fora:
 
 - ataques que exigem o celular desbloqueado com acesso de root;
-- falhas do Android, do WebView ou das bibliotecas, que devem ir para quem as mantém (mas avise se o Jeeves usa uma versão afetada).
+- falhas do Android ou das bibliotecas, que devem ir para quem as mantém (mas avise se o Jeeves usa uma versão afetada).

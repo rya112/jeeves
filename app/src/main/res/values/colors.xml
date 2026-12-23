@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The brand colour, the same in both themes. -->
+    <color name="brand">#8E1F45</color>
+</resources>

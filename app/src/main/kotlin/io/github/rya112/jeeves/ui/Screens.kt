@@ -1,0 +1,171 @@
+package io.github.rya112.jeeves.ui
+
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalActivity
+import androidx.compose.foundation.background
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.windowInsetsTopHeight
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.core.view.WindowCompat
+import io.github.rya112.jeeves.AppModel
+
+enum class Screen {
+    TODAY,
+    TASKS,
+    SETTINGS,
+    GOOGLE,
+    REMINDERS,
+}
+
+private enum class Tab(
+    val screen: Screen,
+    val label: String,
+    val icon: ImageVector,
+) {
+    TODAY(Screen.TODAY, "Hoje", Icons.Today),
+    TASKS(Screen.TASKS, "Tarefas", Icons.Tasks),
+    SETTINGS(Screen.SETTINGS, "Ajustes", Icons.Settings),
+}
+
+/** The tab each screen belongs to: the configuration ones are under Settings. */
+private fun tabOf(screen: Screen): Tab = Tab.entries.find { it.screen == screen } ?: Tab.SETTINGS
+
+@Composable
+fun JeevesScreens(
+    model: AppModel,
+    link: () -> Unit,
+) = JeevesTheme {
+    var screen by rememberSaveable { mutableStateOf(Screen.TODAY) }
+    val go = { to: Screen -> screen = to }
+    BackHandler(enabled = screen != Screen.TODAY) {
+        val parent = tabOf(screen).screen
+        go(if (screen == parent) Screen.TODAY else parent)
+    }
+    val welcome = screen == Screen.TODAY && model.google == null
+    StatusBarOver(dark = welcome)
+
+    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+        // Behind the clock and the battery, so that what scrolls does not mix with them.
+        Spacer(
+            Modifier
+                .fillMaxWidth()
+                .windowInsetsTopHeight(WindowInsets.statusBars)
+                .background(if (welcome) Brand else MaterialTheme.colorScheme.background),
+        )
+        // Each screen has its own scroll position.
+        key(screen, welcome) {
+            Column(
+                Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                when (screen) {
+                    Screen.TODAY -> if (welcome) WelcomeScreen(model, link) else Page { TodayScreen(model, go) }
+                    Screen.TASKS -> Page { TasksScreen(model, go) }
+                    Screen.SETTINGS -> Page { SettingsScreen(model, go) }
+                    Screen.GOOGLE -> Page { GoogleScreen(model, link, go) }
+                    Screen.REMINDERS -> Page { RemindersScreen(model, go) }
+                }
+            }
+        }
+        TabBar(tabOf(screen), go)
+    }
+}
+
+/** The clock and the battery are drawn over the app: light over the welcome banner. */
+@Composable
+private fun StatusBarOver(dark: Boolean) {
+    val window = LocalActivity.current?.window ?: return
+    val lightTheme = !isSystemInDarkTheme()
+    LaunchedEffect(dark, lightTheme) {
+        WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars = !dark && lightTheme
+    }
+}
+
+@Composable
+fun Page(content: @Composable ColumnScope.() -> Unit) =
+    Column(
+        Modifier
+            .widthIn(max = 640.dp)
+            .fillMaxWidth()
+            .padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(20.dp),
+        content = content,
+    )
+
+@Composable
+fun BackToSettings(go: (Screen) -> Unit) = LinkText("← Ajustes", color = MaterialTheme.colorScheme.onSurfaceVariant) { go(Screen.SETTINGS) }
+
+@Composable
+private fun TabBar(
+    current: Tab,
+    go: (Screen) -> Unit,
+) = Column(
+    Modifier.windowInsetsPadding(
+        WindowInsets.navigationBars.union(WindowInsets.displayCutout).only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal),
+    ),
+) {
+    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp).selectableGroup(),
+        horizontalArrangement = Arrangement.Center,
+    ) {
+        for (tab in Tab.entries) {
+            val selected = tab == current
+            val color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+            Column(
+                Modifier
+                    .weight(1f)
+                    .widthIn(max = 200.dp)
+                    .selectable(selected, role = Role.Tab) { go(tab.screen) }
+                    .heightIn(min = 56.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Icon(tab.icon, contentDescription = null, tint = color)
+                Text(
+                    tab.label,
+                    color = color,
+                    style = Type.label.copy(fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium),
+                )
+            }
+        }
+    }
+}

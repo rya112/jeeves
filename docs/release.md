@@ -38,7 +38,7 @@ Uma verificação automática, que a pessoa ligaria se quisesse, pode vir depois
 
 ## Quem usava o APK de teste
 
-O APK de teste (artefato `jeeves-debug-apk` do CI, nos PRs e na `main`) é assinado com uma chave de depuração fixa, guardada no segredo `JEEVES_DEBUG_KEYSTORE_B64` (criado por `scripts/create-debug-key.sh`). Por isso um APK de teste instala por cima do anterior. O APK publicado usa outra chave, e o Android não o instala por cima do de teste. Para trocar:
+O APK de teste (artefato `jeeves-test-apk` do CI, nos PRs e na `main`) é o mesmo build do publicado, não depurável, assinado com uma chave de teste fixa, guardada no segredo `JEEVES_DEBUG_KEYSTORE_B64` (criado por `scripts/create-debug-key.sh`). Por isso um APK de teste instala por cima do anterior. O APK publicado usa outra chave, e o Android não o instala por cima do de teste. Para trocar:
 
 1. Desinstale o app de teste.
 2. Instale o APK publicado e vincule o Google de novo. O certificado é outro, e precisa do próprio cliente Android no Google Cloud ([conta Google](google-account.md#configurar-o-google-cloud-uma-vez)).
@@ -87,12 +87,12 @@ O ambiente `release` (Settings → Environments) aceita só tags `v*` e pede a a
 O workflow ([release.yml](../.github/workflows/release.yml)) faz o seguinte:
 
 - confere que a tag é `vX.Y.Z` e aponta para um commit da `main`;
-- roda lint, typecheck e testes;
+- confere a formatação e roda os testes e o lint do Android;
 - compila do zero, sem cache;
 - assina o APK e confere que o certificado é o de `.github/release-certificate.sha256`;
-- confere o manifesto: só as permissões esperadas, sem backup automático, rede só por HTTPS, não depurável;
+- confere o APK: só as permissões e os componentes expostos esperados, sem backup automático, rede só por HTTPS, não depurável;
 - publica o APK, o `.sha256` e as notas.
 
-O `versionCode` vem da tag: `X*10000 + Y*100 + Z`, por isso Y e Z vão até 99. O código não é encolhido (R8 desligado), para o APK publicado rodar o mesmo código que o CI testa no emulador.
+O `versionCode` vem da tag: `X*10000 + Y*100 + Z`, por isso Y e Z vão até 99. O R8 retira o código que não é usado, mas não embaralha os nomes: o código é aberto, e um relatório de erro continua legível.
 
-O CI de cada PR compila o mesmo APK de release, assina com uma chave descartável, confere o manifesto e abre o app no emulador.
+O CI de cada PR compila o mesmo APK de release, confere o conteúdo, testa a assinatura com uma chave descartável e abre o app no emulador.

@@ -3,3 +3,5 @@
 *.jpg binary
 *.ico binary
 *.bat text eol=crlf
+*.jar binary
+*.ttf binary

@@ -25,4 +25,4 @@ Em **Ajustes › Calendários** aparecem os calendários da conta. No começo, v
 
 - Vem da Google Calendar API, direto para o celular. O app pede só o identificador, o título, o horário e a situação de cada evento e a resposta ao convite; descrição, local e links não são pedidos.
 - A última leitura fica na área privada do app, e desvincular apaga.
-- Quem lê é o `GooglePlugin.java`; a interpretação das respostas é pura, em `packages/core/src/calendar.ts`.
+- Quem faz o pedido é o `GoogleClient.kt`; os endereços e a interpretação das respostas são puros, no módulo `core` (`Google.kt` e `Calendar.kt`).

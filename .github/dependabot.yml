@@ -1,7 +1,7 @@
 # Weekly updates, on Monday mornings.
 version: 2
 updates:
-  - package-ecosystem: npm
+  - package-ecosystem: gradle
     directory: /
     schedule:
       interval: weekly
@@ -10,11 +10,7 @@ updates:
       timezone: America/Sao_Paulo
     open-pull-requests-limit: 5
     groups:
-      dev-tools:
-        dependency-type: development
-        update-types: [minor, patch]
-      production:
-        dependency-type: production
+      gradle:
         update-types: [minor, patch]
   - package-ecosystem: github-actions
     directory: /
@@ -23,3 +19,6 @@ updates:
       day: monday
       time: "06:00"
       timezone: America/Sao_Paulo
+    groups:
+      actions:
+        patterns: ["*"]

@@ -1,8 +1,11 @@
-# Dependencies and build
-node_modules/
-dist/
-dist-e2e/
-coverage/
+# Build
+.gradle/
+.kotlin/
+build/
+*.apk
+local.properties
+/output/
+/emulator/
 
 # Secrets (never in git)
 .env
@@ -18,12 +21,6 @@ secrets/
 
 # Local data
 *.log
-
-# Bank statements: never in the repository
-*.ofx
-*.csv
-*.OFX
-*.CSV
 
 # Claude Code
 .claude/settings.local.json

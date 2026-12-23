@@ -1,0 +1,214 @@
+#!/usr/bin/env bash
+# Smoke test on the emulator, with the debug APK (whose files the test can write):
+# 1. what the old web version left on the phone is deleted, and the first screen shows up;
+# 2. linking Google on an emulator without Google services fails with a message, without
+#    crashing the app (the real login can only be tested on a phone);
+# 3. turning the reminders on asks for Android's permission;
+# 4. with a read of Google stored by the test, every screen shows it, also when a new read fails
+#    and after closing and reopening the app;
+# 5. the morning summary arrives with the event, and the next one is scheduled, also after the
+#    phone restarts;
+# 6. with the second APK (the release build, which goes to the phone), installs from scratch, opens
+#    and tries to link; its files cannot be reached.
+# The app's interface is in Portuguese, and so are the texts expected here.
+set -euo pipefail
+
+apk="$1"
+release_apk="$2"
+package=io.github.rya112.jeeves
+mkdir -p emulator
+
+# The texts on the screen, one per line, in emulator/text.txt; the tree in emulator/screen.xml.
+read_screen() {
+  adb shell rm -f /sdcard/screen.xml >/dev/null 2>&1 || true
+  adb shell uiautomator dump /sdcard/screen.xml > emulator/dump.txt 2>&1 || return 1
+  adb shell cat /sdcard/screen.xml > emulator/screen.xml 2>/dev/null || return 1
+  grep -oE '(text|content-desc)="[^"]+"' emulator/screen.xml | sed -E 's/^[a-z-]+="//; s/"$//' > emulator/text.txt
+}
+
+picture() {
+  adb exec-out screencap -p > "emulator/$1.png" || true
+}
+
+fail() {
+  echo "$1 See the artifacts (failure.png, screen.xml, logcat.txt)."
+  echo "Last dump: $(cat emulator/dump.txt 2>/dev/null)"
+  echo "On screen:"; cat emulator/text.txt 2>/dev/null || true
+  picture failure
+  adb logcat -d > emulator/logcat.txt || true
+  grep -E 'AndroidRuntime|FATAL' emulator/logcat.txt | tail -40 || true
+  exit 1
+}
+
+# Waits until the screen shows the text (up to ~60 s).
+wait_for() {
+  for _ in $(seq 1 25); do
+    if read_screen && grep -qE "$1" emulator/text.txt; then return 0; fi
+    sleep 1
+  done
+  return 1
+}
+
+# Scrolls down until the text shows up.
+scroll_to() {
+  for _ in $(seq 1 8); do
+    if read_screen && grep -qE "$1" emulator/text.txt; then return 0; fi
+    adb shell input swipe 160 420 160 220 300
+    sleep 1
+  done
+  return 1
+}
+
+# Taps the centre of the first element with exactly this attribute.
+tap() {
+  local bounds
+  for _ in $(seq 1 10); do
+    if read_screen; then
+      bounds=$(grep -oE "<node[^>]*$1[^>]*>" emulator/screen.xml | head -1 | grep -oE 'bounds="[^"]*"' | grep -oE '[0-9]+' | tr '\n' ' ')
+      # shellcheck disable=SC2086
+      set -- "$1" $bounds
+      if [ "$#" -eq 5 ]; then
+        adb shell input tap $((($2 + $4) / 2)) $((($3 + $5) / 2))
+        return 0
+      fi
+    fi
+    sleep 1
+  done
+  return 1
+}
+
+open_app() {
+  adb shell am start -W -n "$package/.MainActivity" >/dev/null
+}
+
+app_sh() {
+  adb shell "run-as $package sh -c '$1'"
+}
+
+# Writes stdin to a file of the app.
+app_write() {
+  app_sh "cat > $1"
+}
+
+adb logcat -c
+adb install -r "$apk"
+app_sh 'mkdir -p app_webview/Default shared_prefs no_backup && echo secret > app_webview/Default/old && echo secret > shared_prefs/NOTIFICATION_STORE.xml'
+
+open_app
+wait_for '^Vincular Google$' || fail "The first screen did not show up."
+grep -q '^Ajustes$' emulator/text.txt || fail "The tab bar is not on the screen."
+picture 1-welcome
+left="$(app_sh 'ls app_webview shared_prefs/NOTIFICATION_STORE.xml 2>/dev/null' || true)"
+[ -z "$left" ] || fail "The old version's data is still there: $left"
+echo "First screen loaded, and the old version's data is gone."
+
+# Google: the emulator image does not include Google Play Services.
+tap 'text="Vincular Google"' || fail "Button to link Google not found."
+wait_for 'Resposta do Google: ' || fail "Linking without Google services did not show the failure."
+grep 'Resposta do Google: ' emulator/text.txt
+picture 2-link-failure
+echo "Google: without Google services, the app says so and keeps working."
+
+# Reminders.
+tap 'text="Ajustes"' && wait_for 'Não vinculada' || fail "Settings did not show up."
+tap 'text="Resumo da manhã"' && wait_for '^Ligar avisos$' || fail "The Reminders screen did not show up."
+tap 'text="Ligar avisos"' || fail "Button to turn the reminders on not found."
+tap 'resource-id="com.android.permissioncontroller:id/permission_allow_button"' || fail "Android did not ask for the permission."
+wait_for 'Avisos ligados' || fail "The reminders did not turn on."
+scroll_to '^07:00$' || fail "The summary time did not show up."
+tap 'text="07:00"' && wait_for '^(OK|Cancel)$' || fail "Android's time picker did not open."
+picture 3-time-picker
+adb shell input keyevent BACK
+echo "Reminders: permission asked when turned on, and the time can be changed."
+
+# What a read of Google would have stored, with an event starting now, and the summary in 2 minutes.
+adb shell am force-stop "$package"
+adb shell appops set "$package" SCHEDULE_EXACT_ALARM allow
+now=$(adb shell date +%s | tr -d '\r')
+summary_time=$(adb shell date -d "@$((now + 130))" +%H:%M | tr -d '\r')
+today=$(adb shell date +%Y-%m-%d | tr -d '\r')
+python3 - "$now" "$today" <<'PY' | app_write no_backup/google.json
+import datetime, json, sys
+now, today = int(sys.argv[1]) * 1000, datetime.date.fromisoformat(sys.argv[2])
+day = lambda n: (today + datetime.timedelta(days=n)).isoformat()
+print(json.dumps({
+    "readAt": now, "needsReconnect": False, "eventsUntil": day(27),
+    "calendars": [{"id": "smoke", "name": "Smoke", "color": "#1565c0", "selected": True}],
+    "events": [{"id": "smoke/1", "title": "EmulatorEvent", "start": now, "end": now + 1800000, "allDay": False, "calendarId": "smoke"}],
+    "tasks": [{"id": "1", "title": "LateTask", "due": day(-1)}, {"id": "2", "title": "TaskToday", "due": day(0)},
+              {"id": "3", "title": "TaskLater", "due": day(5)}, {"id": "4", "title": "TaskUndated", "due": None}]}))
+PY
+echo "{\"reminders\":{\"enabled\":true,\"morning\":\"$summary_time\",\"evening\":null}}" | app_write no_backup/settings.json
+open_app
+wait_for '^EmulatorEvent$' || fail "The stored event did not show up on the Today screen."
+wait_for 'Mostrando a leitura de' || fail "The failed read did not say that the stored one is showing."
+picture 4-today
+scroll_to '^LateTask$' || fail "The overdue task did not show up on the Today screen."
+tap 'text="Ver mais 2 tarefas"' || { scroll_to '^Ver mais 2 tarefas$' && tap 'text="Ver mais 2 tarefas"'; } || fail "The link to the other tasks did not show up."
+wait_for '^Atrasadas$' || fail "The Tasks screen did not show up."
+picture 5-tasks
+scroll_to '^TaskUndated$' || fail "The undated task did not show up."
+tap 'text="Ajustes"' && wait_for '1 de 1 aparece no app' || fail "Settings did not count the calendar."
+picture 6-settings
+tap 'text="Calendários"' && wait_for '^Google vinculado\.$' && scroll_to '^Smoke$' || fail "The calendar did not show up in the list."
+picture 7-google
+tap 'text="Smoke"' && sleep 1
+app_sh 'cat no_backup/settings.json' | grep -q '"smoke":false' || fail "Turning a calendar off was not stored."
+tap 'text="Smoke"' && sleep 1
+echo "The last read is on every screen, without access to the device's calendar."
+
+# The summary, with the app closed (but not force-stopped, which undoes the alarms).
+adb shell input keyevent HOME
+delivered=false
+for _ in $(seq 1 100); do
+  notifications="$(adb shell dumpsys notification --noredact)"
+  if grep -q 'Bom dia' <<<"$notifications" && grep -q EmulatorEvent <<<"$notifications"; then
+    delivered=true
+    break
+  fi
+  sleep 2
+done
+$delivered || fail "The $summary_time summary did not arrive with the event."
+adb shell cmd statusbar expand-notifications
+sleep 2
+picture 8-notification
+adb shell cmd statusbar collapse
+alarms() { adb shell dumpsys alarm | grep -c "$package/.ReminderReceiver" || true; }
+[ "$(alarms)" -gt 0 ] || fail "The next reminder was not scheduled."
+echo "The $summary_time summary arrived with the event, and the next one is scheduled."
+
+adb reboot
+adb wait-for-device
+for _ in $(seq 1 60); do
+  [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break
+  sleep 2
+done
+restored=false
+for _ in $(seq 1 30); do
+  if [ "$(alarms)" -gt 0 ]; then restored=true; break; fi
+  sleep 2
+done
+$restored || fail "After the restart, the reminder was not scheduled again."
+adb shell wm dismiss-keyguard || true
+adb shell cmd uimode night yes
+open_app
+wait_for '^Vincular Google$|^Tarefas$' || fail "The app did not open after the restart."
+picture 9-dark
+adb shell cmd uimode night no
+echo "After a restart, the reminder is scheduled again."
+if grep -q "FATAL EXCEPTION" <<<"$(adb logcat -d)"; then fail "Something crashed."; fi
+
+# The release build: a different signature may be involved, so it is installed from scratch.
+adb uninstall "$package" >/dev/null
+adb install "$release_apk"
+if adb shell run-as "$package" true 2>/dev/null; then fail "The release APK is debuggable."; fi
+adb logcat -c
+open_app
+wait_for '^Vincular Google$' || fail "The first screen of the release APK did not show up."
+tap 'text="Vincular Google"' || fail "Button to link Google not found in the release APK."
+wait_for 'Resposta do Google: ' || fail "The release APK did not show the failure to link."
+picture 10-release
+if grep -q "FATAL EXCEPTION" <<<"$(adb logcat -d)"; then fail "The release APK crashed."; fi
+echo "Release APK: opens, tries to link and is not debuggable."
+
+adb logcat -d > emulator/logcat.txt || true

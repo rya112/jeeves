@@ -1,0 +1,195 @@
+package io.github.rya112.jeeves
+
+import android.app.Activity
+import android.content.Context
+import android.content.IntentSender
+import androidx.activity.result.ActivityResult
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import io.github.rya112.jeeves.core.FailureReason
+import io.github.rya112.jeeves.core.GoogleError
+import io.github.rya112.jeeves.core.PlannedReminder
+import io.github.rya112.jeeves.core.ReminderSettings
+import io.github.rya112.jeeves.core.Settings
+import io.github.rya112.jeeves.core.StoredGoogle
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.IOException
+import java.time.Instant
+import java.time.LocalDateTime
+import java.time.temporal.ChronoUnit
+
+/** What the screens show and what they can do. Lives as long as the app; used on the main thread. */
+class AppModel(
+    private val context: Context,
+    private val store: Store,
+    private val client: GoogleClient,
+) {
+    private val scope = MainScope()
+
+    /** The last read; `null` if Google is not linked. */
+    var google by mutableStateOf(store.google())
+        private set
+    var settings by mutableStateOf(store.settings())
+        private set
+
+    /** The device's clock, by the minute. */
+    var now by mutableStateOf(currentMinute())
+        private set
+
+    /** Reading from Google. */
+    var loading by mutableStateOf(false)
+        private set
+
+    /** Linking or unlinking. */
+    var linking by mutableStateOf(false)
+        private set
+
+    /** Why the last read failed. */
+    var readError by mutableStateOf<GoogleError?>(null)
+        private set
+
+    /** Why the last attempt to link failed. */
+    var linkError by mutableStateOf<GoogleError?>(null)
+        private set
+
+    /** After unlinking: whether Google confirmed that the access was removed. */
+    var accessRemoved by mutableStateOf<Boolean?>(null)
+        private set
+
+    private var readAgain = false
+    private var googleScreen: CompletableDeferred<ActivityResult>? = null
+
+    private fun currentMinute(): LocalDateTime = LocalDateTime.now().truncatedTo(ChronoUnit.MINUTES)
+
+    /** "In 25 minutes" follows the clock; when the day turns, reads again. */
+    fun tick() {
+        val previous = now
+        now = currentMinute()
+        if (now.toLocalDate() != previous.toLocalDate()) refresh()
+    }
+
+    /** Shows what is stored and reads from Google. One read at a time; requests in between become one more. */
+    fun refresh() {
+        now = currentMinute()
+        scheduleNextReminder(context, store)
+        if (loading) {
+            readAgain = true
+            return
+        }
+        loading = true
+        scope.launch {
+            try {
+                do {
+                    readAgain = false
+                    read()
+                } while (readAgain)
+            } finally {
+                loading = false
+            }
+        }
+    }
+
+    /** On failure, the previous copy stays. */
+    private suspend fun read() {
+        if (google == null) return
+        val day = LocalDateTime.now().toLocalDate()
+        val choices = settings.calendars
+        try {
+            val data = onNetwork { client.read(day, choices) }
+            // Unlinked while reading: does not bring the deleted copy back.
+            if (google != null) keep(StoredGoogle(data, Instant.now()))
+            readError = null
+        } catch (e: GoogleError) {
+            readError = e
+            if (e.reason == FailureReason.RECONNECT) google?.let { keep(it.copy(needsReconnect = true)) }
+        }
+    }
+
+    private suspend fun <T> onNetwork(action: () -> T): T = withContext(Dispatchers.IO) { action() }
+
+    private fun keep(stored: StoredGoogle) {
+        google = stored
+        write { store.save(stored) }
+        scheduleNextReminder(context, store)
+    }
+
+    /** With the phone's storage full, the app keeps working with what is in memory. */
+    private fun write(action: () -> Unit) {
+        try {
+            action()
+        } catch (_: IOException) {
+            // The previous file stays; the next read tries again.
+        }
+    }
+
+    /** Links the account; `open` shows Google's screen, which answers through [onGoogleScreenResult]. */
+    fun link(
+        activity: Activity,
+        open: (IntentSender) -> Unit,
+    ) {
+        if (linking) return
+        linking = true
+        linkError = null
+        accessRemoved = null
+        scope.launch {
+            try {
+                onNetwork { client.connect(activity) }?.let { screen ->
+                    val answer = CompletableDeferred<ActivityResult>().also { googleScreen = it }
+                    open(screen)
+                    val result = answer.await()
+                    onNetwork { client.finishConnect(result) }
+                }
+                keep((google ?: StoredGoogle()).copy(needsReconnect = false))
+                refresh()
+            } catch (e: GoogleError) {
+                linkError = e
+            } finally {
+                googleScreen = null
+                linking = false
+            }
+        }
+    }
+
+    fun onGoogleScreenResult(result: ActivityResult) {
+        // Android may have closed the app while Google's screen was open: the person taps again.
+        googleScreen?.complete(result)
+    }
+
+    /** Deletes the copy on the phone, with the calendar choices, and removes the access from the account. */
+    fun unlink() {
+        google = null
+        readError = null
+        store.deleteGoogle()
+        change(settings.copy(calendars = emptyMap()))
+        linking = true
+        scope.launch {
+            accessRemoved = onNetwork { client.disconnect() }
+            linking = false
+        }
+    }
+
+    fun showCalendar(
+        id: String,
+        visible: Boolean,
+    ) {
+        change(settings.copy(calendars = settings.calendars + (id to visible)))
+        // The events of a calendar that was off have not been read yet.
+        refresh()
+    }
+
+    fun changeReminders(reminders: ReminderSettings) = change(settings.copy(reminders = reminders))
+
+    private fun change(changed: Settings) {
+        write { store.save(changed) }
+        settings = changed
+        scheduleNextReminder(context, store)
+    }
+
+    /** `null` if there is none ahead. */
+    fun nextReminder(): PlannedReminder? = plannedReminders(store).firstOrNull()
+}

@@ -3,7 +3,7 @@
 # - The signing key only exists as a secret of the "release" environment, which requires
 #   approval and only accepts v* tags. It lives in a temporary file, deleted right after signing.
 # - Refuses to publish if the certificate is not the one in .github/release-certificate.sha256.
-# - No npm or Gradle cache: the published APK is built from scratch.
+# - No Gradle cache: the published APK is built from scratch.
 # Step by step and how to check the APK: docs/release.md.
 
 name: release
@@ -54,9 +54,6 @@ jobs:
             echo "code=$code"
           } >> "$GITHUB_OUTPUT"
 
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version-file: .nvmrc
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
@@ -66,21 +63,13 @@ jobs:
         with:
           cache-disabled: true
 
-      - run: npm ci --no-audit --no-fund
-      - run: npm run lint
-      - run: npm run typecheck
-      - run: npm test
+      - run: ./gradlew ktlintCheck :core:test :app:lintRelease --no-daemon
 
-      - name: build web + cap sync
-        run: npm run android:sync --workspace @jeeves/app
-        env:
-          JEEVES_VERSION: ${{ steps.version.outputs.name }}
       - name: release APK (unsigned)
-        working-directory: packages/app/android
         env:
           NAME: ${{ steps.version.outputs.name }}
           CODE: ${{ steps.version.outputs.code }}
-        run: ./gradlew assembleRelease --no-daemon -PjeevesVersionCode="$CODE" -PjeevesVersionName="$NAME"
+        run: ./gradlew :app:assembleRelease --no-daemon -PjeevesVersionCode="$CODE" -PjeevesVersionName="$NAME"
 
       - name: sign
         env:
@@ -94,8 +83,8 @@ jobs:
           trap 'rm -f "$keystore"' EXIT
           base64 -d <<<"$JEEVES_KEYSTORE_B64" > "$keystore"
           mkdir -p output
-          fingerprint="$(./packages/app/scripts/sign-apk.sh \
-            packages/app/android/app/build/outputs/apk/release/app-release-unsigned.apk \
+          fingerprint="$(./scripts/sign-apk.sh \
+            app/build/outputs/apk/release/app-release-unsigned.apk \
             "$keystore" "output/jeeves-$NAME.apk")"
           expected="$(tr -d '[:space:]' < .github/release-certificate.sha256)"
           if [ "$fingerprint" != "$expected" ]; then
@@ -107,7 +96,7 @@ jobs:
       - name: check the APK
         env:
           NAME: ${{ steps.version.outputs.name }}
-        run: ./packages/app/scripts/check-apk.sh "output/jeeves-$NAME.apk" release
+        run: ./scripts/check-apk.sh "output/jeeves-$NAME.apk"
 
       - name: publish
         env:

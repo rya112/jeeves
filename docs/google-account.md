@@ -13,7 +13,7 @@ O app lê a agenda e as tarefas ao abrir, ao voltar para ele e no botão **Atual
 
 - **Login:** o do próprio Android (Google Play Services). O app não vê a senha, não tem servidor e não guarda o token; quem guarda e renova é o Android.
 - **Permissões:** três, todas só de leitura: `calendar.calendarlist.readonly` (a lista de calendários), `calendar.events.readonly` (os eventos) e `tasks.readonly` (as tarefas). Mesmo com um erro no app, o Google recusa qualquer mudança. O vínculo precisa das três.
-- **Conexão:** direto do celular com `www.googleapis.com` (agenda), `tasks.googleapis.com` (tarefas) e, ao desvincular, `oauth2.googleapis.com`. Quem fala com a rede é o `GooglePlugin.java`; o token não chega à parte web do app.
+- **Conexão:** direto do celular com `www.googleapis.com` (agenda), `tasks.googleapis.com` (tarefas) e, ao desvincular, `oauth2.googleapis.com`. Quem fala com a rede é o `GoogleClient.kt`.
 - **No celular:** a última leitura (calendários, eventos e tarefas) fica na área privada do app.
 - **Desvincular** apaga essa cópia e tira o acesso do app na conta Google. Se faltar internet nessa hora, retire o acesso em <https://myaccount.google.com/connections>.
 
@@ -39,7 +39,7 @@ O APK de teste e o publicado têm certificados diferentes. Para usar os dois, cr
 
 ### Descobrir o SHA-1
 
-- **Pelo CI:** o passo "APK manifest" do job Android (teste) e o "check the APK" do workflow de release imprimem o SHA-1 do certificado.
+- **Pelo CI:** o passo "what goes into the APKs" do CI (teste) e o "check the APK" do workflow de release imprimem o SHA-1 do certificado.
 - **Pelo APK:** `apksigner verify --print-certs jeeves-X.Y.Z.apk`.
 
 ## Se não funcionar
