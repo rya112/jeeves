@@ -1,11 +1,12 @@
 /**
- * Calendar: the events of Android's own calendar, read-only. The app does the querying
- * (CalendarPlugin.java); this is only the pure part, what to show on each day.
- * Nothing from the calendar leaves the device.
+ * Calendar: the events of the person's Google calendars, read-only. The app does the querying
+ * (GooglePlugin.java); this is only the pure part, parsing the responses and what to show on
+ * each day.
  */
 import { addDays, dayInTimeZone, timeInTimeZone } from './dates.ts';
+import { asObject, type Json, type Page, parsePage } from './pages.ts';
 
-/** One event occurrence as Android delivers it (recurring events come already expanded). */
+/** One event occurrence (Google delivers recurring events already expanded). */
 export interface CalendarEvent {
   readonly id: string;
   readonly title: string;
@@ -69,22 +70,84 @@ export function calendarWindow(day: string, days: number): { from: number; to: n
   return { from: Date.parse(`${addDays(day, -1)}T00:00:00Z`), to: Date.parse(`${addDays(day, days + 1)}T00:00:00Z`) };
 }
 
-/**
- * Whether it is on, and which calendars are left out. Storing the ones left out (rather than
- * the ones included) makes a new calendar show up by itself.
- */
-export interface CalendarSettings {
-  readonly enabled: boolean;
-  readonly hidden: readonly string[];
+/** One of the account's calendars. */
+export interface Calendar {
+  readonly id: string;
+  readonly name: string;
+  /** "#rrggbb". */
+  readonly color: string;
+  /** Whether it is showing in Google Calendar itself. */
+  readonly selected: boolean;
 }
 
-export const DEFAULT_CALENDAR_SETTINGS: CalendarSettings = { enabled: false, hidden: [] };
+const DEFAULT_COLOR = '#8e8e93';
 
-export function parseCalendarSettings(value: unknown): CalendarSettings {
-  if (typeof value !== 'object' || value === null) return DEFAULT_CALENDAR_SETTINGS;
-  const v = value as Record<string, unknown>;
-  const hidden = Array.isArray(v.hidden) ? v.hidden.filter((x): x is string => typeof x === 'string') : [];
-  return { enabled: v.enabled === true, hidden };
+function parseCalendar(c: Json): Calendar | null {
+  if (typeof c.id !== 'string' || c.id === '') return null;
+  const text = (x: unknown) => (typeof x === 'string' ? x.trim() : '');
+  return {
+    id: c.id,
+    name: text(c.summaryOverride) || text(c.summary) || text(c.name) || c.id,
+    color: [c.backgroundColor, c.color].find((x): x is string => typeof x === 'string' && /^#[0-9a-f]{6}$/i.test(x)) ?? DEFAULT_COLOR,
+    selected: c.selected === true,
+  };
+}
+
+/** The account's calendars (calendarList.list response). */
+export function parseCalendarsPage(body: string): Page<Calendar> {
+  return parsePage(body, (c) => (c.deleted === true ? null : parseCalendar(c)));
+}
+
+/**
+ * The events of one calendar (events.list response, with recurring events expanded). Left out:
+ * cancelled ones, those the person declined, and "working location", which is not an appointment.
+ */
+export function parseEventsPage(body: string, calendarId: string): Page<CalendarEvent> {
+  return parsePage(body, (e) => {
+    if (typeof e.id !== 'string' || e.status === 'cancelled' || e.eventType === 'workingLocation') return null;
+    const attendees = Array.isArray(e.attendees) ? e.attendees.map(asObject) : [];
+    if (attendees.some((a) => a.self === true && a.responseStatus === 'declined')) return null;
+    const [from, to] = [asObject(e.start), asObject(e.end)];
+    const allDay = typeof from.date === 'string';
+    // All-day events come as days; midnight UTC keeps them on the day written, in any time zone.
+    const instant = (x: Json) => {
+      const written = allDay ? x.date : x.dateTime;
+      return typeof written === 'string' ? Date.parse(allDay ? `${written}T00:00:00Z` : written) : Number.NaN;
+    };
+    const [start, end] = [instant(from), instant(to)];
+    if (Number.isNaN(start) || Number.isNaN(end)) return null;
+    // The same event may be in two calendars.
+    return { id: `${calendarId}/${e.id}`, title: typeof e.summary === 'string' ? e.summary : '', start, end, allDay, calendarId };
+  });
+}
+
+/** Calendars and events stored on the device; whatever makes no sense is left out. */
+export function parseStoredCalendars(value: unknown): Calendar[] {
+  return Array.isArray(value) ? value.map((c) => parseCalendar(asObject(c))).filter((c) => c !== null) : [];
+}
+
+export function parseStoredEvents(value: unknown): CalendarEvent[] {
+  if (!Array.isArray(value)) return [];
+  return value.map(asObject).flatMap((e) => {
+    const { id, title, start, end, allDay, calendarId } = e;
+    if (typeof id !== 'string' || typeof title !== 'string' || typeof calendarId !== 'string') return [];
+    if (!Number.isFinite(start) || !Number.isFinite(end)) return [];
+    return [{ id, title, start: start as number, end: end as number, allDay: allDay === true, calendarId }];
+  });
+}
+
+/**
+ * The calendars the person turned on or off in the app, by id. The others follow Google
+ * Calendar: a new calendar shows up here if it shows there.
+ */
+export type CalendarChoices = Readonly<Record<string, boolean>>;
+
+export function parseCalendarChoices(value: unknown): CalendarChoices {
+  return Object.fromEntries(Object.entries(asObject(value)).filter((e): e is [string, boolean] => typeof e[1] === 'boolean'));
+}
+
+export function isCalendarVisible(calendar: Calendar, choices: CalendarChoices): boolean {
+  return (Object.hasOwn(choices, calendar.id) ? choices[calendar.id] : undefined) ?? calendar.selected;
 }
 
 /** The day split around the current time, for the Today screen. */

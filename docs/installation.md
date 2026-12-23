@@ -29,10 +29,7 @@ O Play Protect, do Google, pode dizer que não conhece o app. Isso acontece com 
 
 ## 3. Primeiro uso
 
-O app abre na tela **Hoje** e convida a ligar as duas fontes. Cada uma é opcional:
-
-- **Ligar agenda:** mostra os eventos do calendário do celular. O Android pede a permissão de ler a agenda.
-- **Vincular tarefas do Google:** abre a tela do Google para você escolher a conta e permitir a leitura. O APK precisa estar cadastrado no Google Cloud ([tarefas do Google](google-tasks.md#configurar-o-google-cloud-uma-vez)).
+O app abre na tela **Hoje**. Toque em **Vincular Google**, escolha a conta e deixe marcadas a agenda e as tarefas. O APK precisa estar cadastrado no Google Cloud ([conta Google](google-account.md#configurar-o-google-cloud-uma-vez)).
 
 Em **Ajustes**, dá para ligar o resumo da manhã e o check-in da noite.
 
@@ -44,7 +41,7 @@ O app não procura versões novas sozinho. O número da versão, no fim de **Aju
 
 ## Desinstalar
 
-Em **Ajustes › Tarefas do Google**, toque em **Desvincular** antes, para tirar o acesso do app na sua conta Google. Depois, desinstale como qualquer app. Nada se perde: a agenda e as tarefas estão no Google.
+Em **Ajustes › Conta Google**, toque em **Desvincular** antes, para tirar o acesso do app na sua conta Google. Depois, desinstale como qualquer app. Nada se perde: a agenda e as tarefas estão no Google.
 
 ## Problemas
 

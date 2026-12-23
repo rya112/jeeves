@@ -34,4 +34,4 @@ cd "$OLDPWD"
 
 base64 -w0 "$folder/debug.keystore" | gh secret set JEEVES_DEBUG_KEYSTORE_B64
 echo "Secret JEEVES_DEBUG_KEYSTORE_B64 registered. The next test APKs install over the previous one."
-echo "SHA-1 for Google Cloud (docs/google-tasks.md): ${fingerprint#*=}"
+echo "SHA-1 for Google Cloud (docs/google-account.md): ${fingerprint#*=}"

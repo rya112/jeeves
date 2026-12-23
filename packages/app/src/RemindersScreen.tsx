@@ -33,7 +33,7 @@ export function RemindersScreen({
   notificationPermission: NotificationPermission | null;
   today: string;
   /** The next reminders with the stored settings. */
-  getPlan(): Promise<readonly PlannedReminder[]>;
+  getPlan(): readonly PlannedReminder[];
   onChange(): void;
 }) {
   const [saved, setSaved] = useState<ReminderSettings | null>(null);
@@ -56,8 +56,8 @@ export function RemindersScreen({
     setVacationTo(s.vacation?.to ?? '');
   }
 
-  async function refreshNext() {
-    const [r] = await getPlan();
+  function refreshNext() {
+    const [r] = getPlan();
     setNext(r ? describeReminder(r, today) : null);
   }
 
@@ -66,7 +66,7 @@ export function RemindersScreen({
       try {
         fillForm(storage.reminderSettings());
         if (notificationPermission) setPermission(await notificationPermission.check());
-        await refreshNext();
+        refreshNext();
       } catch {
         setError('Não foi possível abrir a configuração dos avisos.');
       }
@@ -85,7 +85,7 @@ export function RemindersScreen({
     onChange();
     fillForm(s);
     setMessage(text);
-    await refreshNext().catch(() => setNext(null));
+    refreshNext();
   }
 
   async function turnOn() {
@@ -145,8 +145,7 @@ export function RemindersScreen({
       {saved.enabled ? (
         <div class="card">
           <p class="card-text">
-            <strong>Avisos ligados.</strong>{' '}
-            {next ? `Próximo: ${next}.` : 'Nenhum aviso nos próximos dias: ligue a agenda ou vincule as tarefas do Google.'}
+            <strong>Avisos ligados.</strong> {next ? `Próximo: ${next}.` : 'Nenhum aviso nos próximos dias: vincule a conta Google.'}
           </p>
           <button type="button" class="secondary" onClick={() => void save({ ...saved, enabled: false }, null)}>
             Desligar avisos

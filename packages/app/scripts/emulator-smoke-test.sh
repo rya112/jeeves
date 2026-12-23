@@ -1,13 +1,12 @@
 #!/usr/bin/env bash
 # Smoke test on the emulator:
-# 1. installs the APK and opens the app: the Today screen loads and offers to turn on the
-#    calendar and link Google;
-# 2. creates an event in a local calendar, turns the calendar on (tapping Android's permission
-#    prompt) and checks the event on the Today screen, also after closing and reopening the app;
-# 3. the app has no permission to write to the calendar;
-# 4. turns the reminders on and waits for the summary to arrive with the event;
-# 5. linking Google on an emulator without Google services fails with a message, without
+# 1. installs the APK and opens the app: the Today screen loads and offers to link Google;
+# 2. linking Google on an emulator without Google services fails with a message, without
 #    freezing the app (the real login can only be tested on a phone);
+# 3. with a read of Google stored by the test, the Today screen shows the event, also when a new
+#    read fails and after closing and reopening the app;
+# 4. the app has no access to the device's calendar;
+# 5. turns the reminders on and waits for the summary to arrive with the event;
 # 6. with a second APK (release), installs from scratch and checks that the Today screen opens
 #    and that the app is not debuggable.
 # The app's interface is in Portuguese, and so are the texts expected here.
@@ -105,45 +104,50 @@ adb install -r "$apk"
 adb logcat -c
 open_app
 
-wait_for 'Vincular tarefas do Google' || fail "The Today screen (fresh install) did not show up."
+wait_for 'Vincular Google' || fail "The Today screen (fresh install) did not show up."
 # The emulator's screen is narrow (320 px): content wider than it pushes the tab bar off the screen.
 fits=$(js 'String(document.documentElement.scrollWidth <= screen.width && document.querySelector(".tabs").getBoundingClientRect().bottom <= innerHeight)')
 [ "$fits" = true ] || fail "The Today screen does not fit the width of the display."
 echo "Today screen loaded."
 
-# Calendar. A local calendar (like that of a calendar app without an account) with an
-# event starting now, created through Android's provider as the adb user.
+# Google: the emulator image does not include Google Play Services.
+scroll_to_button 'Vincular Google'
+tap 'text="Vincular Google"' || fail "Button to link Google not found."
+wait_for 'Não foi possível\|não foi concluído\|não reconheceu' || fail "Linking without Google services did not show the failure."
+grep -q 'Resposta do Google: ' emulator/text.txt || fail "The failure did not show what Google answered."
+grep 'Resposta do Google: ' emulator/text.txt
+echo "Google: without Google services, the app says so and keeps working."
+
+# Calendar: what a read of Google would have stored, with an event starting now.
 event=EmulatorEvent
-adb shell "content insert --uri 'content://com.android.calendar/calendars?caller_is_syncadapter=true&account_name=smoke&account_type=LOCAL' \
-  --bind account_name:s:smoke --bind account_type:s:LOCAL --bind name:s:Smoke --bind calendar_displayName:s:Smoke \
-  --bind calendar_color:i:-16776961 --bind calendar_access_level:i:700 --bind ownerAccount:s:smoke \
-  --bind visible:i:1 --bind sync_events:i:1" || fail "Could not create the test calendar."
-calendar_id=$(adb shell "content query --uri content://com.android.calendar/calendars --projection _id --where \"name='Smoke'\"" |
-  grep -o '_id=[0-9]*' | head -1 | cut -d= -f2)
-[ -n "$calendar_id" ] || fail "The test calendar did not show up in the provider."
-start=$(( $(adb shell date +%s | tr -d '\r') * 1000 ))
-adb shell "content insert --uri content://com.android.calendar/events --bind calendar_id:l:$calendar_id \
-  --bind title:s:$event --bind dtstart:l:$start --bind dtend:l:$((start + 30 * 60 * 1000)) --bind eventTimezone:s:UTC" ||
-  fail "Could not create the test event."
+store_read='(() => {
+  const now = Date.now();
+  const day = new Date(now + 20 * 86400000).toISOString().slice(0, 10);
+  localStorage.setItem("jeeves.google", JSON.stringify({
+    readAt: new Date(now).toISOString(),
+    tasks: [],
+    calendars: [{ id: "smoke", name: "Smoke", color: "#1565c0", selected: true }],
+    events: [{ id: "smoke/1", title: "'$event'", start: now, end: now + 1800000, allDay: false, calendarId: "smoke" }],
+    eventsUntil: day,
+    needsReconnect: false,
+  }));
+  location.reload();
+})()'
+if grep -q "$event" emulator/text.txt; then fail "Google is not linked but an event showed up."; fi
+js "$store_read" >/dev/null || true
+wait_for "$event" || fail "The stored event did not show up on the Today screen."
+wait_for 'Mostrando a leitura de' || fail "The failed read did not say that the stored one is showing."
+go_to google
+wait_for 'Smoke' || fail "The calendar did not show up in the list."
 go_to today
-wait_for 'Vincular tarefas do Google' || fail "The Today screen did not come back."
-if grep -q "$event" emulator/text.txt; then fail "The calendar is off but showed an event."; fi
-go_to calendar
-wait_for 'Ligar agenda' || fail "The Calendar screen did not show up."
-scroll_to_button 'Ligar agenda'
-tap 'text="Ligar agenda"' || fail "Button to turn the calendar on not found."
-# Android's prompt is a system window: taps "Allow".
-tap 'resource-id="com.android.permissioncontroller:id/permission_allow_button"' || fail "Android did not ask for the calendar permission."
-wait_for 'Desligar agenda' || fail "The calendar did not turn on after the permission."
-grep -q 'Smoke' emulator/text.txt || wait_for 'Smoke' || fail "The test calendar did not show up in the list."
-go_to today
-wait_for "$event" || fail "The calendar event did not show up on the Today screen."
+# Chromium writes the local storage to disk a few seconds later.
+sleep 8
 adb shell am force-stop "$package"
 sleep 2
 open_app
 wait_for "$event" || fail "The event disappeared after closing and reopening the app."
-if grep -q 'WRITE_CALENDAR' <<<"$(adb shell dumpsys package "$package")"; then fail "The app asks to write to the calendar."; fi
-echo "Calendar: permission asked when turned on, read-only, and the event is on the Today screen, also after reopening."
+if grep -qE '(READ|WRITE)_CALENDAR' <<<"$(adb shell dumpsys package "$package")"; then fail "The app asks for the device's calendar."; fi
+echo "Calendar: the last read is on the Today screen, also after reopening, without access to the device's calendar."
 
 # Reminders. Permission granted through adb (Android's prompt is a system window) and
 # exact alarms allowed, so that the summary arrives on time.
@@ -193,18 +197,6 @@ adb exec-out screencap -p > emulator/notification.png || true
 adb shell cmd statusbar collapse
 sleep 1
 
-# Google: the emulator image does not include Google Play Services.
-go_to google
-wait_for 'Vincular Google' || fail "The Google screen did not show up."
-scroll_to_button 'Vincular Google'
-tap 'text="Vincular Google"' || fail "Button to link Google not found."
-wait_for 'Não foi possível\|não foi concluído\|não reconheceu' || fail "Linking without Google services did not show the failure."
-grep -q 'Resposta do Google: ' emulator/text.txt || fail "The failure did not show what Google answered."
-grep 'Resposta do Google: ' emulator/text.txt
-go_to today
-wait_for "$event" || fail "The Today screen did not come back after the Google failure."
-echo "Google: without Google services, the app says so and keeps working."
-
 if [ -n "$release_apk" ]; then
   # Different signature: Android only accepts it after uninstalling.
   adb uninstall "$package" >/dev/null
@@ -215,7 +207,7 @@ if [ -n "$release_apk" ]; then
   # No DevTools in release: reads the screen through the accessibility tree.
   opened=false
   for _ in $(seq 1 30); do
-    if dump_screen && grep -q 'Vincular tarefas do Google' emulator/screen.xml; then opened=true; break; fi
+    if dump_screen && grep -q 'Vincular Google' emulator/screen.xml; then opened=true; break; fi
     sleep 2
   done
   $opened || fail "The Today screen of the release APK did not show up."

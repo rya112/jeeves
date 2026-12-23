@@ -478,13 +478,6 @@ h1 + .hint {
 }
 
 /* First use */
-.welcome section {
-  display: grid;
-  gap: 10px;
-  padding-top: 18px;
-  border-top: 1px solid var(--line);
-}
-
 .welcome-banner {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
@@ -505,6 +498,11 @@ h1 + .hint {
 .welcome-logo {
   width: min(150px, 38vw);
   height: auto;
+}
+
+.link-google {
+  display: grid;
+  gap: 12px;
 }
 
 /* Link that looks like a button. */

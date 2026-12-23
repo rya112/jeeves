@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Checks what the APK asks from Android: no writing to the calendar, no biometrics, no cloud
-# backup, and internet (only to read the Google tasks) only over HTTPS, with the app's network
+# Checks what the APK asks from Android: no access to the device's calendar, no biometrics, no cloud
+# backup, and internet (only to read the Google calendar and tasks) only over HTTPS, with the app's network
 # configuration. Also prints the certificate: the SHA-1 goes into the Google Cloud
-# registration (docs/google-tasks.md).
+# registration (docs/google-account.md).
 # With "release", also checks that it is not debuggable.
 #
 #   check-apk.sh <apk> [release]
@@ -13,7 +13,7 @@ kind="${2:-}"
 aapt2="$(find "$ANDROID_HOME/build-tools" -maxdepth 2 -name aapt2 | sort -V | tail -1)"
 permissions="$("$aapt2" dump permissions "$apk")"
 echo "$permissions"
-if grep -qE 'android.permission.(WRITE_CALENDAR|GET_ACCOUNTS|USE_BIOMETRIC|USE_FINGERPRINT|ACCESS_NETWORK_STATE|ACCESS_WIFI_STATE)' <<<"$permissions"; then
+if grep -qE 'android.permission.(READ_CALENDAR|WRITE_CALENDAR|GET_ACCOUNTS|USE_BIOMETRIC|USE_FINGERPRINT|ACCESS_NETWORK_STATE|ACCESS_WIFI_STATE)' <<<"$permissions"; then
   echo "the APK asks for a permission it should not"
   exit 1
 fi

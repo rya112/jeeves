@@ -1,14 +1,15 @@
-import { type CalendarEvent, DEFAULT_REMINDER_SETTINGS, MIN_REMINDER_ID, type PlannedReminder } from '@jeeves/core';
+import { type CalendarEvent, DEFAULT_REMINDER_SETTINGS, MIN_REMINDER_ID, type PlannedReminder, type Task } from '@jeeves/core';
 import { describe, expect, it, vi } from 'vitest';
 import type { PermissionStatus } from '../src/permission.ts';
 import { localInstant, toNotification } from '../src/reminders/notifications.ts';
 import { coalesce, reschedule } from '../src/reminders/schedule.ts';
-import { createStorage } from '../src/storage.ts';
+import { createStorage, NOTHING_READ } from '../src/storage.ts';
 import { memoryStore } from './helpers.ts';
 
 const DAY = '2026-12-09';
 const TIME_ZONE = 'America/Sao_Paulo';
 const SIX_AM = new Date('2026-12-09T09:00:00Z');
+const CALENDAR = { id: 'c', name: 'Trabalho', color: '#1565c0', selected: true };
 const MEETING: CalendarEvent = {
   id: '1',
   title: 'Reunião',
@@ -54,29 +55,50 @@ describe('reschedule', () => {
       permission: async () => permission,
       schedule: async (p: readonly PlannedReminder[]) => void plans.push(p),
     };
-    const run = (events: readonly CalendarEvent[] | null) => reschedule(storage, notifications, async () => events, DAY, SIX_AM, TIME_ZONE);
-    return { storage, plans, run };
+    const link = (events: readonly CalendarEvent[], tasks: readonly Task[] = []) =>
+      storage.saveGoogle({
+        ...NOTHING_READ,
+        readAt: SIX_AM.toISOString(),
+        calendars: [CALENDAR],
+        events,
+        tasks,
+        eventsUntil: '2027-01-05',
+      });
+    const run = () => reschedule(storage, notifications, DAY, SIX_AM, TIME_ZONE);
+    return { storage, plans, link, run };
   }
 
   it('off or without permission: disarms everything', async () => {
     for (const s of [scenario(false), scenario(true, 'denied')]) {
-      expect(await s.run([MEETING])).toBe(0);
+      s.link([MEETING]);
+      expect(await s.run()).toBe(0);
       expect(s.plans).toEqual([[]]);
     }
   });
 
   it('combines the calendar and the last read of the tasks', async () => {
     const s = scenario(true);
-    s.storage.saveTasks({ readAt: null, tasks: [{ id: 't', title: 'Pagar luz', due: DAY }], needsReconnect: false });
-    expect(await s.run([MEETING])).toBe(28);
+    s.link([MEETING], [{ id: 't', title: 'Pagar luz', due: DAY }]);
+    expect(await s.run()).toBe(28);
     expect(s.plans[0]?.slice(0, 2).map((r) => r.lines)).toEqual([
       ['📅 09:00–10:00 Reunião', '1 tarefa para hoje:', '• Pagar luz'],
       ['1 em aberto:', '• Pagar luz'],
     ]);
   });
 
-  it('neither calendar nor Google: nothing scheduled', async () => {
-    expect(await scenario(true).run(null)).toBe(0);
+  it('a calendar turned off after the read is left out right away', async () => {
+    const s = scenario(true);
+    s.link([MEETING]);
+    s.storage.saveCalendarChoices({ [CALENDAR.id]: false });
+    await s.run();
+    expect(s.plans[0]?.[0]?.lines[0]).toBe('📅 Nenhum compromisso.');
+  });
+
+  it('Google not linked, or linked without a read yet: nothing scheduled', async () => {
+    const s = scenario(true);
+    expect(await s.run()).toBe(0);
+    s.storage.saveGoogle(NOTHING_READ);
+    expect(await s.run()).toBe(0);
   });
 });
 

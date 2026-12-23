@@ -1,16 +1,22 @@
 export {
+  type Calendar,
+  type CalendarChoices,
   type CalendarEvent,
-  type CalendarSettings,
   calendarWindow,
   type DayAgenda,
   type DayEvent,
-  DEFAULT_CALENDAR_SETTINGS,
   describeEvent,
   eventsOnDay,
-  parseCalendarSettings,
+  isCalendarVisible,
+  parseCalendarChoices,
+  parseCalendarsPage,
+  parseEventsPage,
+  parseStoredCalendars,
+  parseStoredEvents,
   splitDay,
 } from './calendar.ts';
 export { addDays, DEFAULT_TIME_ZONE, dayInTimeZone, isValidDate, isValidTime, longDay, shortDay, timeInTimeZone } from './dates.ts';
+export type { Page } from './pages.ts';
 export {
   DEFAULT_REMINDER_SETTINGS,
   isOnVacation,
@@ -28,7 +34,6 @@ export {
 } from './reminders.ts';
 export {
   groupTasksByDate,
-  type Page,
   parseStoredTasks,
   parseTaskListsPage,
   parseTasksPage,

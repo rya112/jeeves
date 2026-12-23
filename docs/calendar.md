@@ -1,26 +1,28 @@
 # Agenda
 
-A tela Hoje e o resumo da manhã mostram os compromissos do calendário do próprio celular. O app só lê: não cria, não muda e não apaga eventos, e nem pede ao Android a permissão de escrever.
+A tela Hoje e o resumo da manhã mostram os compromissos do Google Agenda. O app só lê: não cria, não muda e não apaga eventos, e nem pede ao Google a permissão de escrever.
 
-## Ligar
-
-A agenda começa desligada. Em **Ajustes › Agenda**, toque em **Ligar agenda**; só então o Android pede a permissão "Agenda" (`READ_CALENDAR`).
-
-Ligada, a mesma tela lista os calendários do celular, com a conta de cada um. Os desmarcados não aparecem no app. O app guarda os desmarcados, não os marcados: um calendário novo entra sozinho.
-
-**Desligar agenda** para de ler na hora. A permissão continua dada até a pessoa tirá-la nas configurações do Android. Se ela for tirada com a agenda ligada, a tela Hoje avisa.
+A agenda vem junto com as tarefas, no mesmo [vínculo com a conta Google](google-account.md).
 
 ## O que aparece
 
 - **Tela Hoje**: em destaque, o compromisso de agora ou o próximo. Depois, os de dia todo, os que faltam e, recolhidos em "Mais cedo", os que já passaram.
 - **Resumo da manhã** ([avisos](reminders.md)): uma linha "📅" com os eventos daquele dia.
 
-Ficam de fora os eventos cancelados e os convites que a pessoa recusou. Eventos repetidos vêm já expandidos pelo Android. Os horários seguem o fuso do celular; os de dia todo ficam no dia marcado em qualquer fuso.
+Ficam de fora os eventos cancelados, os convites que a pessoa recusou e o "local de trabalho". Eventos repetidos vêm já expandidos pelo Google. Os horários seguem o fuso do celular; os de dia todo ficam no dia marcado em qualquer fuso.
+
+## Escolher os calendários
+
+Em **Ajustes › Calendários** aparecem os calendários da conta. No começo, vale o que está marcado no Google Agenda; o que a pessoa marcar ou desmarcar no Jeeves passa a valer só nele. Um calendário novo segue o Google Agenda.
+
+## Limites
+
+- Só os calendários da conta Google vinculada. Os de outras contas (Outlook, por exemplo) e os locais do celular não aparecem.
+- Calendários compartilhados só como "livre/ocupado" ficam de fora: não têm eventos para mostrar.
+- O app lê 28 dias, contando hoje. Sem internet, mostra a última leitura e diz de quando ela é. Passados esses dias sem uma leitura nova, a agenda some da tela em vez de parecer vazia.
 
 ## De onde vem e para onde vai
 
-- Vem das contas que o celular já sincroniza (Google, Outlook, calendário local), sem login no app.
-- Nada do calendário sai do celular, e os eventos não são gravados pelo app.
-- Quem lê é o `CalendarPlugin.java`, pelo `CalendarContract`.
-
-As tarefas do Google não vêm no calendário do Android: veja [tarefas do Google](google-tasks.md).
+- Vem da Google Calendar API, direto para o celular. O app pede só o identificador, o título, o horário e a situação de cada evento e a resposta ao convite; descrição, local e links não são pedidos.
+- A última leitura fica na área privada do app, e desvincular apaga.
+- Quem lê é o `GooglePlugin.java`; a interpretação das respostas é pura, em `packages/core/src/calendar.ts`.

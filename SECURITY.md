@@ -30,7 +30,7 @@ Só a versão mais nova em [Releases](https://github.com/rya112/jeeves/releases)
 Interessam principalmente:
 
 - dados que saem do aparelho sem a pessoa pedir (o que pode sair está em [docs/architecture.md](docs/architecture.md#o-que-sai-do-aparelho));
-- o acesso ao Google: vazamento do token, envio para outro destino que não o Google, ou permissão além da leitura ([docs/google-tasks.md](docs/google-tasks.md));
+- o acesso ao Google: vazamento do token, envio para outro destino que não o Google, ou permissão além da leitura ([docs/google-account.md](docs/google-account.md));
 - outro app do celular conseguir ler ou mudar os dados do Jeeves;
 - o APK publicado: assinatura, checksum, ou a cadeia de build e release ([docs/release.md](docs/release.md)).
 

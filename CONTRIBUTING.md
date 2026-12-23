@@ -15,7 +15,7 @@ Estes limites fazem parte do projeto e não estão em discussão:
 - **Nada de rastreamento:** analytics, telemetria, anúncios, cookies.
 - **Nada de escrever na agenda ou nas tarefas.** O app só lê.
 - **Nada de servidor nem conta do Jeeves** (veja [docs/architecture.md](docs/architecture.md)).
-- **Nenhuma conexão nova sem a pessoa ligar.** Hoje a única é a leitura das tarefas do Google, opcional. Uma conexão nova precisa de uma issue própria e de entrar na tabela "O que sai do aparelho".
+- **Nenhuma conexão nova sem a pessoa ligar.** Hoje a única é a leitura da agenda e das tarefas do Google, opcional. Uma conexão nova precisa de uma issue própria e de entrar na tabela "O que sai do aparelho".
 
 ## Preparar o ambiente
 
@@ -26,7 +26,7 @@ npm ci
 npm run dev -w @jeeves/app   # o app no navegador, com dados de exemplo
 ```
 
-No navegador, o app roda com uma agenda e tarefas de exemplo; as partes nativas (avisos, calendário, Google) só funcionam no Android.
+No navegador, o app roda com uma agenda e tarefas de exemplo; as partes nativas (avisos e Google) só funcionam no Android.
 
 ## Antes de abrir o PR
 

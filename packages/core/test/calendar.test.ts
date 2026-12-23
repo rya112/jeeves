@@ -1,13 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import {
+  type Calendar,
   type CalendarEvent,
   calendarWindow,
   type DayEvent,
-  DEFAULT_CALENDAR_SETTINGS,
   DEFAULT_REMINDER_SETTINGS,
   describeEvent,
   eventsOnDay,
-  parseCalendarSettings,
+  isCalendarVisible,
+  parseCalendarChoices,
+  parseCalendarsPage,
+  parseEventsPage,
+  parseStoredCalendars,
+  parseStoredEvents,
   planReminders,
   splitDay,
 } from '../src/index.ts';
@@ -65,12 +70,6 @@ describe('window and settings', () => {
   it('the window has a day to spare at each end', () => {
     expect(calendarWindow(TODAY, 14)).toEqual({ from: Date.parse('2026-12-08T00:00:00Z'), to: Date.parse('2026-12-24T00:00:00Z') });
   });
-
-  it('starts off; parses what was stored and drops anything that is not text', () => {
-    expect(parseCalendarSettings(undefined)).toEqual(DEFAULT_CALENDAR_SETTINGS);
-    expect(DEFAULT_CALENDAR_SETTINGS.enabled).toBe(false);
-    expect(parseCalendarSettings({ enabled: true, hidden: ['3', 4, null] })).toEqual({ enabled: true, hidden: ['3'] });
-  });
 });
 
 describe('morning summary with the calendar', () => {
@@ -100,6 +99,105 @@ describe('morning summary with the calendar', () => {
       days: 1,
     });
     expect(reminder?.lines.slice(0, 2)).toEqual(['📅 09:00–10:00 Reunião', '1 tarefa para hoje:']);
+  });
+});
+
+describe('reminders past the last read', () => {
+  const settings = { ...DEFAULT_REMINDER_SETTINGS, enabled: true };
+  const input = { settings, today: TODAY, now: '06:00', events: [], eventsUntil: TODAY, timeZone: SP, days: 2 };
+
+  it('does not claim there are no events on a day that was not read', () => {
+    const mornings = planReminders({ ...input, tasks: [] }).filter((r) => r.kind === 'morning');
+    expect(mornings.map((r) => r.body)).toEqual(['📅 Nenhum compromisso. Nenhuma tarefa vence hoje.', 'Nenhuma tarefa vence hoje.']);
+  });
+
+  it('without tasks either, that day has no reminder', () => {
+    expect(planReminders({ ...input, tasks: null }).map((r) => r.day)).toEqual([TODAY]);
+  });
+});
+
+describe('Google responses', () => {
+  const body = (items: unknown[], more = {}) => JSON.stringify({ items, ...more });
+
+  it("calendars: the person's own name for it, the color and whether it is showing", () => {
+    const page = parseCalendarsPage(
+      body(
+        [
+          { id: 'a@x', summary: 'Original', summaryOverride: 'Meu', backgroundColor: '#16a765', selected: true },
+          { id: 'b@x', summary: 'Feriados', backgroundColor: 'url(x)' },
+          { id: 'c@x', deleted: true },
+          { summary: 'no id' },
+        ],
+        { nextPageToken: 'p2' },
+      ),
+    );
+    expect(page).toEqual({
+      items: [
+        { id: 'a@x', name: 'Meu', color: '#16a765', selected: true },
+        { id: 'b@x', name: 'Feriados', color: '#8e8e93', selected: false },
+      ],
+      nextPageToken: 'p2',
+    });
+  });
+
+  it('events: the instant with its offset; all-day on the day written, in any time zone', () => {
+    const { items } = parseEventsPage(
+      body([
+        { id: '1', summary: 'Reunião', start: { dateTime: `${TODAY}T09:00:00-03:00` }, end: { dateTime: `${TODAY}T10:00:00-03:00` } },
+        { id: '2', summary: 'Feriado', start: { date: TODAY }, end: { date: '2026-12-10' } },
+        { id: '3', start: { dateTime: `${TODAY}T15:00:00Z` }, end: { dateTime: `${TODAY}T16:00:00Z` } },
+      ]),
+      'cal',
+    );
+    expect(items[0]).toEqual({ ...event('cal/1', 'Reunião', sp(TODAY, '09:00'), sp(TODAY, '10:00')), calendarId: 'cal' });
+    for (const zone of [SP, 'Asia/Tokyo']) {
+      expect(eventsOnDay(items.slice(1, 2), TODAY, zone)).toHaveLength(1);
+      expect(eventsOnDay(items.slice(1, 2), '2026-12-10', zone)).toEqual([]);
+    }
+    expect(eventsOnDay(items, TODAY, SP).map(describeEvent)).toEqual([
+      'Dia todo: Feriado',
+      '09:00–10:00 Reunião',
+      '12:00–13:00 (sem título)',
+    ]);
+  });
+
+  it('left out: cancelled, declined by the person, working location and those without a time', () => {
+    const when = { start: { date: TODAY }, end: { date: '2026-12-10' } };
+    const declined = (self: boolean) => [{ self, responseStatus: 'declined' }];
+    const { items } = parseEventsPage(
+      body([
+        { id: 'cancelled', status: 'cancelled', ...when },
+        { id: 'declined', attendees: declined(true), ...when },
+        { id: 'office', eventType: 'workingLocation', ...when },
+        { id: 'odd', start: {}, end: {} },
+        { id: 'someone-else-declined', attendees: declined(false), ...when },
+      ]),
+      'cal',
+    );
+    expect(items.map((e) => e.id)).toEqual(['cal/someone-else-declined']);
+  });
+});
+
+describe('what is stored', () => {
+  it('reads back calendars and events; drops whatever is corrupted', () => {
+    const calendars: Calendar[] = [{ id: 'a', name: 'A', color: '#16a765', selected: true }];
+    const events = [event('1', 'Reunião', 1, 2)];
+    expect(parseStoredCalendars(JSON.parse(JSON.stringify(calendars)))).toEqual(calendars);
+    expect(parseStoredEvents(JSON.parse(JSON.stringify(events)))).toEqual(events);
+    expect(parseStoredCalendars([null, { name: 'x' }])).toEqual([]);
+    expect(parseStoredEvents([null, { ...events[0], start: 'x' }, { id: 1 }])).toEqual([]);
+    expect(parseStoredEvents('x')).toEqual([]);
+  });
+
+  it("the person's choice wins; without one, it follows Google Calendar", () => {
+    const calendar = (id: string, selected: boolean): Calendar => ({ id, name: id, color: '#000000', selected });
+    const choices = parseCalendarChoices({ off: false, on: true, odd: 'x' });
+    expect(choices).toEqual({ off: false, on: true });
+    expect(isCalendarVisible(calendar('off', true), choices)).toBe(false);
+    expect(isCalendarVisible(calendar('on', false), choices)).toBe(true);
+    expect(isCalendarVisible(calendar('new', true), choices)).toBe(true);
+    expect(isCalendarVisible(calendar('new', false), choices)).toBe(false);
+    expect(parseCalendarChoices(null)).toEqual({});
   });
 });
 

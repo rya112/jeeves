@@ -29,7 +29,8 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
-import java.util.Collections;
+import java.util.Arrays;
+import java.util.List;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -38,19 +39,28 @@ import java.util.concurrent.TimeoutException;
 import javax.net.ssl.HttpsURLConnection;
 
 /**
- * Reads the tasks from Google Tasks. The login is Android's own (AuthorizationClient from
- * Google Play Services), which keeps and renews the token; the app never sees the password
- * and does not store the token.
+ * Reads the calendar and the tasks of the person's Google account. The login is Android's own
+ * (AuthorizationClient from Google Play Services), which keeps and renews the token; the app
+ * never sees the password and does not store the token.
  *
- * - The only permission requested is tasks.readonly: a task cannot be changed even by mistake.
+ * - The permissions requested are all read-only: nothing can be changed even by mistake.
  * - The addresses are fixed and there is only GET, except for removing the access (POST to
  *   oauth2.googleapis.com).
  * - The token does not show up in logs or reach the web side, which only gets the responses.
  */
-@CapacitorPlugin(name = "GoogleTasks")
-public class GoogleTasksPlugin extends Plugin {
+@CapacitorPlugin(name = "Google")
+public class GooglePlugin extends Plugin {
 
-    private static final Scope SCOPE = new Scope("https://www.googleapis.com/auth/tasks.readonly");
+    private static final List<Scope> SCOPES = Arrays.asList(
+        new Scope("https://www.googleapis.com/auth/calendar.calendarlist.readonly"),
+        new Scope("https://www.googleapis.com/auth/calendar.events.readonly"),
+        new Scope("https://www.googleapis.com/auth/tasks.readonly")
+    );
+    private static final String CALENDAR_LIST_URL = "https://www.googleapis.com/calendar/v3/users/me/calendarList";
+    private static final String CALENDARS_URL = "https://www.googleapis.com/calendar/v3/calendars";
+    /** Only what the app shows: no description, location, links or guests' addresses. */
+    private static final String EVENT_FIELDS =
+        "nextPageToken,items(id,status,summary,eventType,start,end,attendees(self,responseStatus))";
     private static final String TASK_LISTS_URL = "https://tasks.googleapis.com/tasks/v1/users/@me/lists";
     private static final String TASKS_URL = "https://tasks.googleapis.com/tasks/v1/lists";
     private static final String REVOKE_URL = "https://oauth2.googleapis.com/revoke";
@@ -91,7 +101,7 @@ public class GoogleTasksPlugin extends Plugin {
     }
 
     private static AuthorizationRequest authorizationRequest() {
-        return AuthorizationRequest.builder().setRequestedScopes(Collections.singletonList(SCOPE)).build();
+        return AuthorizationRequest.builder().setRequestedScopes(SCOPES).build();
     }
 
     /** Asks for the read permission; opens Google's screen if it has not been given yet. */
@@ -131,8 +141,52 @@ public class GoogleTasksPlugin extends Plugin {
     }
 
     private static void finishConnect(PluginCall call, AuthorizationResult result) {
-        if (result.getAccessToken() != null && result.getGrantedScopes().contains(SCOPE.getScopeUri())) call.resolve();
-        else reject(call, new GoogleFailure("CANCELLED", "permission not granted"));
+        List<String> granted = result.getGrantedScopes();
+        long count = SCOPES.stream().filter(scope -> granted.contains(scope.getScopeUri())).count();
+        if (result.getAccessToken() != null && count == SCOPES.size()) call.resolve();
+        // On Google's screen, the person may leave some of the boxes unticked.
+        else reject(call, new GoogleFailure(count > 0 ? "PARTIAL" : "CANCELLED", "granted " + count + " of " + SCOPES.size()));
+    }
+
+    /** The account's calendars, one page at a time. */
+    @PluginMethod
+    public void calendars(PluginCall call) {
+        read(
+            call,
+            Uri.parse(CALENDAR_LIST_URL)
+                .buildUpon()
+                .appendQueryParameter("maxResults", "250")
+                // Those shared only as free/busy have no events to show.
+                .appendQueryParameter("minAccessRole", "reader")
+                .appendQueryParameter("fields", "nextPageToken,items(id,summary,summaryOverride,backgroundColor,selected,deleted)")
+        );
+    }
+
+    /** The events of one calendar between `from` and `to` (ISO 8601), one page at a time. */
+    @PluginMethod
+    public void events(PluginCall call) {
+        String calendarId = call.getString("calendarId");
+        String from = call.getString("from");
+        String to = call.getString("to");
+        if (calendarId == null || calendarId.isEmpty() || from == null || to == null) {
+            call.reject("Missing calendarId, from or to.");
+            return;
+        }
+        read(
+            call,
+            Uri.parse(CALENDARS_URL)
+                .buildUpon()
+                .appendPath(calendarId)
+                .appendPath("events")
+                .appendQueryParameter("timeMin", from)
+                .appendQueryParameter("timeMax", to)
+                // Of the guests, only the person: tells whether they declined.
+                .appendQueryParameter("maxAttendees", "1")
+                // Recurring events come as one item per occurrence.
+                .appendQueryParameter("singleEvents", "true")
+                .appendQueryParameter("maxResults", "250")
+                .appendQueryParameter("fields", EVENT_FIELDS)
+        );
     }
 
     /** The account's task lists, one page at a time. */
