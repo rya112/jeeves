@@ -47,6 +47,6 @@ O app mostra a mensagem e, abaixo dela, a resposta do Google, com o código do e
 | Mensagem | O que conferir |
 |---|---|
 | "O vínculo não foi concluído" | A tela do Google foi fechada, ou o cadastro (pacote e SHA-1) não corresponde ao APK instalado. |
-| "O Google não reconheceu este app" | O pacote e o SHA-1 do cliente Android. Uma mudança pode demorar alguns minutos para valer. |
+| "O Google não reconheceu este app" (`UNREGISTERED_ON_API_CONSOLE`, `10` ou `28444`) | O pacote e o SHA-1 do cliente **Android**: os dois precisam ser iguais aos do APK instalado. Uma mudança pode demorar alguns minutos para valer. |
 | "Confira se a Google Tasks API está ativada" | O passo 2, no mesmo projeto do cliente Android. |
 | "O Google pediu para vincular a conta de novo" | Toque em **Vincular de novo**. Se repetir toda semana, o projeto está em **Teste** (passo 4). |

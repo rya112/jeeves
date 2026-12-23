@@ -403,8 +403,8 @@ a.back {
 /* Today screen */
 .top {
   display: flex;
+  gap: 10px;
   align-items: center;
-  justify-content: space-between;
   margin-bottom: 8px;
   color: var(--muted);
 }
@@ -414,8 +414,18 @@ h1 + .hint {
   margin-top: 8px;
 }
 
+.top-logo {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  padding: 3px;
+  border-radius: 12px;
+  background: #8e1f45;
+}
+
 .refresh {
   display: grid;
+  margin-left: auto;
   place-items: center;
   width: 44px;
   height: 44px;
@@ -477,7 +487,8 @@ h1 + .hint {
 
 .welcome-banner {
   display: grid;
-  place-items: end start;
+  grid-template-columns: 1fr auto;
+  align-items: end;
   height: calc(200px + var(--inset-top));
   margin: calc(-20px - var(--inset-top)) calc(-20px - var(--inset-right)) 0 calc(-20px - var(--inset-left));
   padding: 20px;
@@ -488,6 +499,11 @@ h1 + .hint {
   font-weight: 700;
   line-height: 1;
   letter-spacing: -0.03em;
+}
+
+.welcome-logo {
+  width: 150px;
+  height: 150px;
 }
 
 /* Link that looks like a button. */

@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- One colour, for the themed icons of Android 13: moustache and bow tie. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group android:pivotX="54" android:pivotY="54" android:scaleX="0.6667" android:scaleY="0.6667">
+        <group android:translateX="-18.9" android:translateY="-42.4" android:scaleX="1.35" android:scaleY="1.35">
+            <path android:fillColor="#FFFFFF" android:pathData="M54 60 C50 56 43 57 40 61 C38 64 34 64 33 61 C32 68 38 71 44 69 C49 68 52 66 54 63 C56 66 59 68 64 69 C70 71 76 68 75 61 C74 64 70 64 68 61 C65 57 58 56 54 60 Z" />
+        </group>
+        <group android:translateX="54" android:translateY="71" android:scaleX="1.05" android:scaleY="1.05">
+            <path android:fillColor="#FFFFFF" android:pathData="M-3 -3.5 C-8 -6 -15 -11 -19 -11 Q-23 -11 -23 -6 L-23 6 Q-23 11 -19 11 C-15 11 -8 6 -3 3.5 Z" />
+            <group android:scaleX="-1">
+                <path android:fillColor="#FFFFFF" android:pathData="M-3 -3.5 C-8 -6 -15 -11 -19 -11 Q-23 -11 -23 -6 L-23 6 Q-23 11 -19 11 C-15 11 -8 6 -3 3.5 Z" />
+            </group>
+            <path android:fillColor="#FFFFFF" android:pathData="M-2 -6 H2 A3 3 0 0 1 5 -3 V3 A3 3 0 0 1 2 6 H-2 A3 3 0 0 1 -5 3 V-3 A3 3 0 0 1 -2 -6 Z" />
+        </group>
+    </group>
+</vector>

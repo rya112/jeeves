@@ -183,6 +183,12 @@ for _ in $(seq 1 120); do
 done
 $delivered || fail "The $summary_time summary did not arrive with the event."
 echo "The summary arrived with the event."
+# To look at the notification icon.
+adb shell cmd statusbar expand-notifications
+sleep 2
+adb exec-out screencap -p > emulator/notification.png || true
+adb shell cmd statusbar collapse
+sleep 1
 
 # Google: the emulator image does not include Google Play Services.
 go_to google
