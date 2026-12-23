@@ -26,6 +26,7 @@
   },
   "overrides": {
     "tar": "^8.0.2",
-    "css-select": "^7.0.0"
+    "css-select": "^7.0.0",
+    "plist": "^5.2.2"
   }
 }
