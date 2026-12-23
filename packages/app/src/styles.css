@@ -487,7 +487,7 @@ h1 + .hint {
 
 .welcome-banner {
   display: grid;
-  grid-template-columns: 1fr auto;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: end;
   height: calc(200px + var(--inset-top));
   margin: calc(-20px - var(--inset-top)) calc(-20px - var(--inset-right)) 0 calc(-20px - var(--inset-left));
@@ -495,15 +495,16 @@ h1 + .hint {
   /* The brand colour, the same in both themes. */
   background: #8e1f45;
   color: #ffffff;
-  font-size: 56px;
+  /* The name and the butler side by side, also on 320 px screens. */
+  font-size: min(56px, 14vw);
   font-weight: 700;
   line-height: 1;
   letter-spacing: -0.03em;
 }
 
 .welcome-logo {
-  width: 150px;
-  height: 150px;
+  width: min(150px, 38vw);
+  height: auto;
 }
 
 /* Link that looks like a button. */
