@@ -45,7 +45,7 @@ O APK de teste (artefato `jeeves-test-apk` do CI, nos PRs e na `main`) é o mesm
 
 ## Para quem publica
 
-Ainda não há versão publicada nem chave de assinatura. Com o repositório privado, os links desta página só abrem para quem tem acesso a ele, e o ambiente `release` com aprovação exige um plano pago do GitHub ou o repositório público. Resolva isso antes da primeira versão.
+Ainda não há versão publicada nem chave de assinatura. O ambiente `release` já existe: ele só aceita tags `v*` e pede aprovação antes de publicar. Falta criar a chave, como abaixo.
 
 ### Uma vez: a chave de assinatura
 
