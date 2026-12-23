@@ -45,6 +45,7 @@ O CI compara as permissões e os componentes expostos de cada APK com uma lista 
 
 - Actions fixadas por SHA; o Gradle, por checksum.
 - Bibliotecas em versões exatas (`gradle/libs.versions.toml`), só dos repositórios do Google e do Maven Central, com atualização semanal pelo Dependabot.
+- O CodeQL analisa os workflows. O código Kotlin ainda não passa por ele, porque a versão usada aqui é mais nova que a suportada; por enquanto, ele tem só o lint do Android e os testes.
 - O CI procura segredos no código (gitleaks). A chave de teste é um segredo do repositório; a de publicação só existirá no ambiente `release`.
 - A assinatura é conferida contra o certificado registrado antes de publicar ([versões](release.md)).
 
