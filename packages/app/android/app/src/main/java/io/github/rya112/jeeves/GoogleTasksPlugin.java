@@ -227,8 +227,8 @@ public class GoogleTasksPlugin extends Plugin {
         String message = failure.getMessage();
         String detail = message == null ? String.valueOf(failure.getStatusCode()) : message;
         if (detail.length() > MAX_DETAIL_LENGTH) detail = detail.substring(0, MAX_DETAIL_LENGTH);
-        // Google also reports a missing registration as "cancelled": 16 with "[28444] Developer console is not set up correctly".
-        if (detail.contains("[28444]")) return new GoogleFailure("NOT_REGISTERED", detail);
+        // Google also reports a missing registration (package and SHA-1) as "cancelled" or as an internal error: the text tells.
+        if (detail.contains("UNREGISTERED_ON_API_CONSOLE") || detail.contains("[28444]")) return new GoogleFailure("NOT_REGISTERED", detail);
         return new GoogleFailure(codeOf(failure.getStatusCode()), detail);
     }
 

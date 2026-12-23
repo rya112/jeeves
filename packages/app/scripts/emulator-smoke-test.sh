@@ -106,6 +106,9 @@ adb logcat -c
 open_app
 
 wait_for 'Vincular tarefas do Google' || fail "The Today screen (fresh install) did not show up."
+# The emulator's screen is narrow (320 px): content wider than it pushes the tab bar off the screen.
+fits=$(js 'String(document.documentElement.scrollWidth <= screen.width && document.querySelector(".tabs").getBoundingClientRect().bottom <= innerHeight)')
+[ "$fits" = true ] || fail "The Today screen does not fit the width of the display."
 echo "Today screen loaded."
 
 # Calendar. A local calendar (like that of a calendar app without an account) with an
@@ -183,6 +186,12 @@ for _ in $(seq 1 120); do
 done
 $delivered || fail "The $summary_time summary did not arrive with the event."
 echo "The summary arrived with the event."
+# To look at the notification icon.
+adb shell cmd statusbar expand-notifications
+sleep 2
+adb exec-out screencap -p > emulator/notification.png || true
+adb shell cmd statusbar collapse
+sleep 1
 
 # Google: the emulator image does not include Google Play Services.
 go_to google

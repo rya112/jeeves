@@ -2,6 +2,7 @@ import { groupTasksByDate, longDay, splitDay } from '@jeeves/core';
 import { daySummary, formatReadAt, greeting, timeUntil } from './briefing.ts';
 import type { TodayCalendar } from './calendar.ts';
 import { EventList, Icon, TaskList } from './components.tsx';
+import { Logo } from './Logo.tsx';
 import type { StoredTasks } from './storage.ts';
 
 function Agenda({ calendar, time }: { calendar: TodayCalendar; time: string }) {
@@ -67,7 +68,10 @@ function Agenda({ calendar, time }: { calendar: TodayCalendar; time: string }) {
 function Welcome() {
   return (
     <main class="welcome">
-      <div class="welcome-banner">Jeeves</div>
+      <div class="welcome-banner">
+        <span>Jeeves</span>
+        <Logo class="welcome-logo" />
+      </div>
       <header>
         <h1>Às suas ordens.</h1>
         <p class="lead">O Jeeves reúne o seu dia num lugar só. Ele só lê, nunca muda nada.</p>
@@ -122,6 +126,7 @@ export function App({
     <main>
       <header>
         <div class="top">
+          <Logo class="top-logo" />
           <span>{longDay(day)}</span>
           <button
             type="button"
