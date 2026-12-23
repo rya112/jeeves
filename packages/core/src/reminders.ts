@@ -88,8 +88,10 @@ export interface PlanInput {
   readonly now: string;
   /** Open tasks in the last read from Google; `null` if Google is not linked. */
   readonly tasks: readonly Task[] | null;
-  /** Calendar events on the planned days; `null` if the calendar is off or could not be read. */
+  /** Calendar events in the last read; `null` if Google is not linked. */
   readonly events: readonly CalendarEvent[] | null;
+  /** The last day the read covers: past it, the reminder does not claim there is nothing. */
+  readonly eventsUntil?: string | null;
   /** The device's time zone, to put events on the right day. */
   readonly timeZone?: string;
   readonly days?: number;
@@ -165,6 +167,7 @@ export function planReminders({
   now,
   tasks,
   events,
+  eventsUntil = null,
   timeZone = DEFAULT_TIME_ZONE,
   days = SCHEDULED_DAYS,
 }: PlanInput): PlannedReminder[] {
@@ -175,7 +178,9 @@ export function planReminders({
     if (isOnVacation(day, settings.vacation)) continue;
     const isFuture = (time: string) => i > 0 || time > now;
     if (settings.morning !== null && isFuture(settings.morning)) {
-      const content = morningSummary(day, tasks, events === null ? null : eventsOnDay(events, day, timeZone));
+      const known = events !== null && (eventsUntil === null || day <= eventsUntil);
+      if (tasks === null && !known) continue;
+      const content = morningSummary(day, tasks, known ? eventsOnDay(events, day, timeZone) : null);
       plan.push({ id: MIN_REMINDER_ID + i * 2, kind: 'morning', day, time: settings.morning, ...content });
     }
     if (settings.evening !== null && tasks !== null && isFuture(settings.evening)) {

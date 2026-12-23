@@ -1,6 +1,6 @@
-import type { TodayCalendar } from './calendar.ts';
+import { isCalendarVisible } from '@jeeves/core';
 import { Icon, type IconName } from './components.tsx';
-import type { AppStorage } from './storage.ts';
+import type { AppStorage, StoredGoogle } from './storage.ts';
 
 /** Page with the published versions: the app checks nothing, the browser is what opens it. */
 export const RELEASES_PAGE = 'https://github.com/rya112/jeeves/releases';
@@ -30,16 +30,15 @@ function SettingLink({ href, icon, title, status }: { href: string; icon: IconNa
   );
 }
 
-function calendarStatus(calendar: TodayCalendar | null): string {
-  if (!calendar) return 'Lendo…';
-  if (calendar.status === 'off') return 'Desligada';
-  if (calendar.status === 'no-permission') return 'Sem permissão do Android';
-  return calendar.status === 'ok' ? 'Ligada' : 'Ligada, mas a leitura falhou';
+function accountStatus(google: StoredGoogle | null): string {
+  if (!google) return 'Não vinculada';
+  return google.needsReconnect ? 'O Google pediu para vincular de novo' : 'Vinculada: agenda e tarefas';
 }
 
 /** What the app reads and when it reminds, each with its own screen. */
-export function SettingsScreen({ storage, calendar }: { storage: AppStorage; calendar: TodayCalendar | null }) {
-  const tasks = storage.tasks();
+export function SettingsScreen({ storage, google }: { storage: AppStorage; google: StoredGoogle | null }) {
+  const choices = storage.calendarChoices();
+  const visible = google?.calendars.filter((c) => isCalendarVisible(c, choices)).length ?? 0;
   const { enabled, morning, evening } = storage.reminderSettings();
   return (
     <main>
@@ -47,13 +46,15 @@ export function SettingsScreen({ storage, calendar }: { storage: AppStorage; cal
       <section>
         <h2>O que o Jeeves lê</h2>
         <ul class="list">
-          <SettingLink href="#calendar" icon="calendar" title="Agenda" status={calendarStatus(calendar)} />
-          <SettingLink
-            href="#google"
-            icon="tasks"
-            title="Tarefas do Google"
-            status={!tasks ? 'Não vinculadas' : tasks.needsReconnect ? 'O Google pediu para vincular de novo' : 'Conta vinculada'}
-          />
+          <SettingLink href="#google" icon="account" title="Conta Google" status={accountStatus(google)} />
+          {google && google.calendars.length > 0 && (
+            <SettingLink
+              href="#google"
+              icon="calendar"
+              title="Calendários"
+              status={`${visible} de ${google.calendars.length} ${google.calendars.length === 1 ? 'aparece' : 'aparecem'} no app`}
+            />
+          )}
         </ul>
       </section>
       <section>

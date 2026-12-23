@@ -1,18 +1,16 @@
 import { Capacitor } from '@capacitor/core';
-import { dayInTimeZone, timeInTimeZone } from '@jeeves/core';
+import { dayInTimeZone, eventsOnDay, timeInTimeZone } from '@jeeves/core';
 import { render } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import { App } from './App.tsx';
-import { CalendarScreen } from './CalendarScreen.tsx';
-import { deviceCalendar, eventsForReminders, readTodayCalendar, type TodayCalendar } from './calendar.ts';
 import { type Tab, TabBar } from './components.tsx';
 import { GoogleScreen } from './GoogleScreen.tsx';
-import { deviceGoogleTasks, refreshTasks } from './google.ts';
+import { deviceGoogleAccount, linkGoogle, refreshGoogle } from './google.ts';
 import { RemindersScreen } from './RemindersScreen.tsx';
 import * as device from './reminders/device.ts';
 import { buildPlan, coalesce, reschedule } from './reminders/schedule.ts';
 import { SettingsScreen } from './SettingsScreen.tsx';
-import { createStorage } from './storage.ts';
+import { createStorage, visibleEvents } from './storage.ts';
 import { TasksScreen } from './TasksScreen.tsx';
 import './styles.css';
 
@@ -23,17 +21,15 @@ const today = () => dayInTimeZone(new Date(), timeZone());
 const currentTime = () => timeInTimeZone(new Date(), timeZone());
 
 const storage = createStorage(localStorage);
-const calendar = deviceCalendar(today);
-const google = deviceGoogleTasks(today);
-const events = (day: string) => eventsForReminders(calendar, storage.calendarSettings(), day);
-const getPlan = () => buildPlan(storage, events, today(), new Date(), timeZone());
+const account = deviceGoogleAccount();
+const getPlan = () => buildPlan(storage, today(), new Date(), timeZone());
 
 const notificationPermission = isNative ? { check: device.notificationPermission, request: device.requestNotificationPermission } : null;
 const notifications = { permission: device.notificationPermission, schedule: device.scheduleOnDevice };
 /** Redoes the reminders with what is stored; in the browser, nothing to do. */
 const redoReminders = coalesce(
   async () => {
-    if (isNative) await reschedule(storage, notifications, events, today(), new Date(), timeZone());
+    if (isNative) await reschedule(storage, notifications, today(), new Date(), timeZone());
   },
   (e) => console.error('Could not schedule the reminders', e),
 );
@@ -41,26 +37,23 @@ const redoReminders = coalesce(
 /** The tab each screen belongs to: the configuration ones are under Settings. */
 function tabOf(route: string): Tab {
   if (route === '#tasks') return 'tasks';
-  return ['#settings', '#calendar', '#google', '#reminders'].includes(route) ? 'settings' : 'today';
+  return ['#settings', '#google', '#reminders'].includes(route) ? 'settings' : 'today';
 }
 
 function Root() {
   const [route, setRoute] = useState(location.hash);
   const [day, setDay] = useState(today);
   const [time, setTime] = useState(currentTime);
-  const [todayCalendar, setTodayCalendar] = useState<TodayCalendar | null>(null);
-  const [tasks, setTasks] = useState(() => storage.tasks());
+  const [google, setGoogle] = useState(() => storage.google());
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
-  /** Shows what is stored and the device's calendar, and redoes the reminders. No network. */
-  async function show() {
-    const currentDay = today();
-    setDay(currentDay);
+  /** Shows what is stored and redoes the reminders. No network. */
+  function show() {
+    setDay(today());
     setTime(currentTime());
-    setTasks(storage.tasks());
+    setGoogle(storage.google());
     void redoReminders();
-    setTodayCalendar(await readTodayCalendar(calendar, storage.calendarSettings(), currentDay, timeZone()));
   }
 
   // One read at a time: opening, coming back to the app and "Atualizar" may coincide.
@@ -68,10 +61,10 @@ function Root() {
     coalesce(async () => {
       setLoading(true);
       try {
-        await show();
-        const failure = await refreshTasks(storage, google);
+        show();
+        const failure = await refreshGoogle(storage, account, today());
         setError(failure?.message ?? null);
-        await show();
+        show();
       } finally {
         setLoading(false);
       }
@@ -108,19 +101,42 @@ function Root() {
   /** A settings screen changed something. */
   const onChange = () => {
     setError(null);
-    void show();
+    show();
   };
+
+  const link = async () => {
+    try {
+      await linkGoogle(storage, account, today());
+      onChange();
+    } catch (e) {
+      show();
+      // Linked, but the first read failed: the Today screen takes over from the button and says why.
+      setError(storage.google() && e instanceof Error ? e.message : null);
+      throw e;
+    }
+  };
+
+  const covered = google?.eventsUntil && day <= google.eventsUntil;
+  const events = covered ? eventsOnDay(visibleEvents(google, storage.calendarChoices()), day, timeZone()) : null;
 
   const screen = () => {
     switch (route) {
       case '#tasks':
-        return <TasksScreen day={day} tasks={tasks} error={error} />;
+        return <TasksScreen day={day} google={google} error={error} />;
       case '#settings':
-        return <SettingsScreen storage={storage} calendar={todayCalendar} />;
-      case '#calendar':
-        return <CalendarScreen storage={storage} calendar={calendar} onChange={onChange} />;
+        return <SettingsScreen storage={storage} google={google} />;
       case '#google':
-        return <GoogleScreen storage={storage} google={google} onChange={onChange} />;
+        return (
+          <GoogleScreen
+            storage={storage}
+            account={account}
+            google={google}
+            loading={loading}
+            link={link}
+            onChange={onChange}
+            onRefresh={() => void refresh()}
+          />
+        );
       case '#reminders':
         return (
           <RemindersScreen
@@ -136,10 +152,11 @@ function Root() {
           <App
             day={day}
             time={time}
-            calendar={todayCalendar}
-            tasks={tasks}
+            google={google}
+            events={events}
             error={error}
             loading={loading}
+            link={link}
             onRefresh={() => void refresh()}
           />
         );

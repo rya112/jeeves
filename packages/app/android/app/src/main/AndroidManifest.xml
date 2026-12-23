@@ -29,16 +29,10 @@
     </application>
 
     <!--
-      Internet only to read the Google tasks, and only after the person links the account:
-      GoogleTasksPlugin does the talking, and only to Google. The WebView stays without network
+      Internet only to read the Google calendar and tasks, and only after the person links the account:
+      GooglePlugin does the talking, and only to Google. The WebView stays without network
       (CSP connect-src 'self' in index.html), and unencrypted traffic is forbidden
       (network_security_config).
     -->
     <uses-permission android:name="android.permission.INTERNET" />
-
-    <!--
-      Calendar: read-only, requested only when the person turns the calendar on. Events do
-      not leave the device and are not stored by the app. There is no write permission.
-    -->
-    <uses-permission android:name="android.permission.READ_CALENDAR" />
 </manifest>

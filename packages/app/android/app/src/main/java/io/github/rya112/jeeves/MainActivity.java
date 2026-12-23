@@ -8,9 +8,8 @@ public class MainActivity extends BridgeActivity {
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
-        // The app's own plugins: registered before super.onCreate, which creates the bridge.
-        registerPlugin(CalendarPlugin.class);
-        registerPlugin(GoogleTasksPlugin.class);
+        // The app's own plugin: registered before super.onCreate, which creates the bridge.
+        registerPlugin(GooglePlugin.class);
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
     }

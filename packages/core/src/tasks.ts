@@ -1,8 +1,9 @@
 /**
- * The tasks from Google Tasks, read-only. The app does the querying (GoogleTasksPlugin.java);
+ * The tasks from Google Tasks, read-only. The app does the querying (GooglePlugin.java);
  * this is only the pure part, parsing the responses and grouping by date.
  */
 import { isValidDate } from './dates.ts';
+import { asObject, type Page, parsePage } from './pages.ts';
 
 /** What the screens need from an open task. */
 export interface Task {
@@ -19,26 +20,7 @@ export interface TasksByDate {
   readonly undated: readonly Task[];
 }
 
-export interface Page<T> {
-  readonly items: readonly T[];
-  /** Used to request the next page; `null` on the last one. */
-  readonly nextPageToken: string | null;
-}
-
 const UNTITLED = '(sem título)';
-
-type Json = Record<string, unknown>;
-const asObject = (x: unknown): Json => (typeof x === 'object' && x !== null ? (x as Json) : {});
-
-function parsePage<T>(body: string, parse: (item: Json) => T | null): Page<T> {
-  const r = asObject(JSON.parse(body));
-  // Empty list: Google sends the response without `items`.
-  const items = Array.isArray(r.items) ? r.items : [];
-  return {
-    items: items.map((i) => parse(asObject(i))).filter((i): i is NonNullable<typeof i> => i !== null),
-    nextPageToken: typeof r.nextPageToken === 'string' && r.nextPageToken !== '' ? r.nextPageToken : null,
-  };
-}
 
 /** The ids of the account's task lists (tasklists.list response). */
 export function parseTaskListsPage(body: string): Page<string> {

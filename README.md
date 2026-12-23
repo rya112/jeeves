@@ -4,8 +4,9 @@ Um assistente pessoal para Android. Por enquanto, ele reúne os compromissos e a
 
 ## O que faz
 
-- **Agenda:** os eventos de hoje do calendário do celular, sem login ([docs/calendar.md](docs/calendar.md)).
-- **Tarefas:** as tarefas abertas do Google Tarefas, com a conta vinculada pelo login do Android ([docs/google-tasks.md](docs/google-tasks.md)).
+- **Agenda:** os eventos de hoje do Google Agenda ([docs/calendar.md](docs/calendar.md)).
+- **Tarefas:** as tarefas abertas do Google Tarefas.
+- **Um vínculo só:** a agenda e as tarefas vêm juntas, com o login do Android ([docs/google-account.md](docs/google-account.md)).
 - **Avisos:** resumo da manhã e check-in da noite, agendados no próprio celular ([docs/reminders.md](docs/reminders.md)).
 
 Para criar, mudar ou concluir, use os apps do Google.
@@ -20,8 +21,7 @@ O APK sai em [Releases](https://github.com/rya112/jeeves/releases), para Android
 ## Privacidade
 
 - Não há servidor do Jeeves, analytics nem telemetria.
-- Os eventos da agenda não saem do celular e não são gravados pelo app.
-- As tarefas vêm direto do Google para o celular, com permissão só de leitura. A última leitura fica na área privada do app; desvincular apaga.
+- A agenda e as tarefas vêm direto do Google para o celular, com permissão só de leitura. A última leitura fica na área privada do app; desvincular apaga.
 - O app não vê a sua senha nem guarda o token de acesso: quem cuida do login é o Android.
 
 A tabela completa do que sai do aparelho está em [docs/architecture.md](docs/architecture.md#o-que-sai-do-aparelho).

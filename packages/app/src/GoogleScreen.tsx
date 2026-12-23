@@ -1,97 +1,112 @@
+import { isCalendarVisible } from '@jeeves/core';
 import { useState } from 'preact/hooks';
 import { formatReadAt } from './briefing.ts';
-import { GoogleError, type GoogleTasks, refreshTasks } from './google.ts';
-import type { AppStorage } from './storage.ts';
+import type { GoogleAccount } from './google.ts';
+import { LinkGoogle } from './LinkGoogle.tsx';
+import type { AppStorage, StoredGoogle } from './storage.ts';
 
-/** Links and unlinks Google Tasks. The login is Android's own. */
-export function GoogleScreen({ storage, google, onChange }: { storage: AppStorage; google: GoogleTasks; onChange(): void }) {
-  const [stored, setStored] = useState(() => storage.tasks());
+/** Links and unlinks the Google account, and chooses which calendars show up. */
+export function GoogleScreen({
+  storage,
+  account,
+  google,
+  loading,
+  link,
+  onChange,
+  onRefresh,
+}: {
+  storage: AppStorage;
+  account: GoogleAccount;
+  /** `null` if not linked. */
+  google: StoredGoogle | null;
+  loading: boolean;
+  link(): Promise<void>;
+  onChange(): void;
+  onRefresh(): void;
+}) {
   const [message, setMessage] = useState<string | null>(null);
-  const [error, setError] = useState<{ text: string; detail: string | null } | null>(null);
   const [busy, setBusy] = useState(false);
+  const choices = storage.calendarChoices();
 
-  async function run(action: () => Promise<string>) {
-    setError(null);
-    setMessage(null);
+  async function unlink() {
     setBusy(true);
-    try {
-      setMessage(await action());
-    } catch (e) {
-      setError({
-        text: e instanceof Error ? e.message : 'Não foi possível falar com o Google.',
-        detail: e instanceof GoogleError ? e.detail : null,
-      });
-    } finally {
-      setStored(storage.tasks());
-      onChange();
-      setBusy(false);
-    }
+    storage.clearGoogle();
+    const { revoked } = await account.disconnect().catch(() => ({ revoked: false }));
+    setMessage(
+      revoked
+        ? 'Google desvinculado. A cópia da agenda e das tarefas foi apagada deste celular.'
+        : 'A cópia da agenda e das tarefas foi apagada deste celular, mas o Google não confirmou a retirada do acesso. Retire em myaccount.google.com/connections.',
+    );
+    setBusy(false);
+    onChange();
   }
 
-  const link = () =>
-    run(async () => {
-      await google.connect();
-      storage.saveTasks({ readAt: null, tasks: [], ...storage.tasks(), needsReconnect: false });
-      const failure = await refreshTasks(storage, google);
-      if (failure) throw failure;
-      const n = storage.tasks()?.tasks.length ?? 0;
-      return `Google vinculado: ${n} ${n === 1 ? 'tarefa aberta' : 'tarefas abertas'}.`;
-    });
-
-  const unlink = () =>
-    run(async () => {
-      storage.clearTasks();
-      const { revoked } = await google.disconnect().catch(() => ({ revoked: false }));
-      return revoked
-        ? 'Google desvinculado. A cópia das tarefas foi apagada deste celular.'
-        : 'A cópia das tarefas foi apagada deste celular, mas o Google não confirmou a retirada do acesso. Retire em myaccount.google.com/connections.';
-    });
+  function setVisible(id: string, visible: boolean) {
+    storage.saveCalendarChoices({ ...choices, [id]: visible });
+    onChange();
+    // The events of a calendar that was off have not been read yet.
+    onRefresh();
+  }
 
   return (
     <main>
       <a class="back" href="#settings">
         ← Ajustes
       </a>
-      <h1>Tarefas do Google</h1>
-      <p>Com o Google vinculado, as tarefas abertas do Google Tarefas aparecem na tela Hoje e nos avisos.</p>
+      <h1>Conta Google</h1>
+      <p>Com um único vínculo, a agenda e as tarefas aparecem no app e nos avisos.</p>
 
-      <section class="card" aria-label="O que o app faz com as tarefas">
-        <h2>O que o app faz com as tarefas</h2>
+      <section class="card" aria-label="O que o app faz com a conta">
+        <h2>O que o app faz com a conta</h2>
         <ul class="card-list">
-          <li>Só lê. Para criar, mudar ou concluir, use o app do Google.</li>
+          <li>Só lê. Para criar, mudar ou concluir, use os apps do Google.</li>
           <li>O login é o do próprio Android: o Jeeves não vê a sua senha.</li>
           <li>A última leitura fica só neste celular. O app fala direto com o Google, sem servidor no meio.</li>
         </ul>
       </section>
 
       <div class="card">
-        {stored && (
+        {google && (
           <p class="card-text">
-            <strong>{stored.needsReconnect ? 'O Google pediu para vincular de novo.' : 'Google vinculado.'}</strong>{' '}
-            {stored.readAt ? `Última leitura: ${formatReadAt(stored.readAt)}.` : 'Ainda sem leitura.'}
+            <strong>{google.needsReconnect ? 'O Google pediu para vincular de novo.' : 'Google vinculado.'}</strong>{' '}
+            {loading ? 'Lendo…' : google.readAt ? `Última leitura: ${formatReadAt(google.readAt)}.` : 'Ainda sem leitura.'}
           </p>
         )}
-        {(!stored || stored.needsReconnect) && (
-          <button type="button" class="primary" disabled={busy} onClick={() => void link()}>
-            {stored ? 'Vincular de novo' : 'Vincular Google'}
-          </button>
+        {(!google || google.needsReconnect || !google.readAt) && (
+          <LinkGoogle label={google ? 'Vincular de novo' : 'Vincular Google'} link={link} />
         )}
-        {stored && (
+        {google && (
           <button type="button" class="secondary" disabled={busy} onClick={() => void unlink()}>
             Desvincular
           </button>
         )}
       </div>
-
-      {error && (
-        <div class="error" role="alert">
-          <p>{error.text}</p>
-          {error.detail && <p class="error-detail">Resposta do Google: {error.detail}</p>}
-        </div>
+      {message && !google && (
+        <p class="message" role="status">
+          {message}
+        </p>
       )}
-      <p class="message" role="status">
-        {busy ? 'Falando com o Google…' : message}
-      </p>
+
+      {google && google.calendars.length > 0 && (
+        <fieldset class="settings calendars">
+          <legend>
+            <h2>Calendários</h2>
+          </legend>
+          {google.calendars.map((c) => (
+            <label key={c.id} class="calendar">
+              <input
+                class="calendar-checkbox"
+                type="checkbox"
+                checked={isCalendarVisible(c, choices)}
+                onChange={(e) => setVisible(c.id, e.currentTarget.checked)}
+              />
+              <span class="calendar-color" style={{ background: c.color }} aria-hidden="true" />
+              <span>{c.name}</span>
+            </label>
+          ))}
+          <p class="hint">Os desmarcados não aparecem no app. No começo, vale o que está marcado no Google Agenda.</p>
+        </fieldset>
+      )}
     </main>
   );
 }

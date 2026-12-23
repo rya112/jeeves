@@ -1,6 +1,6 @@
-import { type CalendarEvent, type PlannedReminder, planReminders, timeInTimeZone } from '@jeeves/core';
+import { type PlannedReminder, planReminders, timeInTimeZone } from '@jeeves/core';
 import type { PermissionStatus } from '../permission.ts';
-import type { AppStorage } from '../storage.ts';
+import { type AppStorage, visibleEvents } from '../storage.ts';
 
 /** What rescheduling uses from the device (a fake in tests). */
 export interface Notifications {
@@ -8,23 +8,18 @@ export interface Notifications {
   schedule(plan: readonly PlannedReminder[]): Promise<void>;
 }
 
-/** The events from a given day on; `null` if the calendar is off or could not be read. */
-export type EventsFrom = (day: string) => Promise<readonly CalendarEvent[] | null>;
-
-/** The plan built from what is stored and from the device's calendar. */
-export async function buildPlan(
-  storage: AppStorage,
-  events: EventsFrom,
-  today: string,
-  now: Date,
-  timeZone: string,
-): Promise<PlannedReminder[]> {
+/** The plan built from what is stored: the settings and the last read of Google. */
+export function buildPlan(storage: AppStorage, today: string, now: Date, timeZone: string): PlannedReminder[] {
+  const google = storage.google();
+  // Linked, but without a first read: there is nothing to say yet.
+  const read = google?.readAt ? google : null;
   return planReminders({
     settings: storage.reminderSettings(),
     today,
     now: timeInTimeZone(now, timeZone),
-    tasks: storage.tasks()?.tasks ?? null,
-    events: await events(today),
+    tasks: read?.tasks ?? null,
+    events: read && visibleEvents(read, storage.calendarChoices()),
+    eventsUntil: read?.eventsUntil ?? null,
     timeZone,
   });
 }
@@ -36,13 +31,12 @@ export async function buildPlan(
 export async function reschedule(
   storage: AppStorage,
   notifications: Notifications,
-  events: EventsFrom,
   today: string,
   now: Date,
   timeZone: string,
 ): Promise<number> {
   const allowed = storage.reminderSettings().enabled && (await notifications.permission()) === 'granted';
-  const plan = allowed ? await buildPlan(storage, events, today, now, timeZone) : [];
+  const plan = allowed ? buildPlan(storage, today, now, timeZone) : [];
   await notifications.schedule(plan);
   return plan.length;
 }

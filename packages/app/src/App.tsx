@@ -1,23 +1,12 @@
-import { groupTasksByDate, longDay, splitDay } from '@jeeves/core';
+import { type DayEvent, groupTasksByDate, longDay, splitDay } from '@jeeves/core';
 import { daySummary, formatReadAt, greeting, timeUntil } from './briefing.ts';
-import type { TodayCalendar } from './calendar.ts';
 import { EventList, Icon, TaskList } from './components.tsx';
+import { LinkGoogle } from './LinkGoogle.tsx';
 import { Logo } from './Logo.tsx';
-import type { StoredTasks } from './storage.ts';
+import type { StoredGoogle } from './storage.ts';
 
-function Agenda({ calendar, time }: { calendar: TodayCalendar; time: string }) {
-  if (calendar.status === 'off') return null;
-  if (calendar.status !== 'ok') {
-    return (
-      <p class="hint">
-        {calendar.status === 'no-permission'
-          ? 'A agenda está ligada, mas o Android não deixa mais o app ler o calendário.'
-          : 'Não foi possível ler a agenda agora.'}{' '}
-        <a href="#calendar">Ver agenda</a>
-      </p>
-    );
-  }
-  const { allDay, focus, ongoing, later, past } = splitDay(calendar.events, time);
+function Agenda({ events, time }: { events: readonly DayEvent[]; time: string }) {
+  const { allDay, focus, ongoing, later, past } = splitDay(events, time);
   return (
     <>
       {focus?.startTime && (
@@ -54,7 +43,7 @@ function Agenda({ calendar, time }: { calendar: TodayCalendar; time: string }) {
           <EventList events={past} />
         </details>
       )}
-      {calendar.events.length === 0 && (
+      {events.length === 0 && (
         <section>
           <h2>Agenda</h2>
           <p class="hint">Nenhum compromisso hoje.</p>
@@ -64,8 +53,8 @@ function Agenda({ calendar, time }: { calendar: TodayCalendar; time: string }) {
   );
 }
 
-/** Nothing linked yet: what the app is, and the two sources to turn on. */
-function Welcome() {
+/** Google not linked yet: what the app is, and the one thing to do. */
+function Welcome({ link }: { link(): Promise<void> }) {
   return (
     <main class="welcome">
       <div class="welcome-banner">
@@ -74,22 +63,13 @@ function Welcome() {
       </div>
       <header>
         <h1>Às suas ordens.</h1>
-        <p class="lead">O Jeeves reúne o seu dia num lugar só. Ele só lê, nunca muda nada.</p>
+        <p class="lead">O Jeeves reúne a agenda e as tarefas do Google num lugar só. Ele só lê, nunca muda nada.</p>
       </header>
-      <section>
-        <h2>Agenda</h2>
-        <p class="hint">Os compromissos dos calendários deste celular.</p>
-        <a class="primary" href="#calendar">
-          Ligar agenda
-        </a>
-      </section>
-      <section>
-        <h2>Tarefas do Google</h2>
-        <p class="hint">O login é o do Android. O app não vê a sua senha.</p>
-        <a class="primary" href="#google">
-          Vincular tarefas do Google
-        </a>
-      </section>
+      <LinkGoogle label="Vincular Google" link={link} />
+      <p class="hint">
+        O login é o do Android: o app não vê a sua senha. Na tela do Google, deixe marcadas a agenda e as tarefas. Os dados ficam neste
+        celular.
+      </p>
     </main>
   );
 }
@@ -98,30 +78,29 @@ function Welcome() {
 export function App({
   day,
   time,
-  calendar,
-  tasks,
+  google,
+  events,
   error,
   loading,
+  link,
   onRefresh,
 }: {
   day: string;
   /** "HH:MM" now, in the device's time zone. */
   time: string;
-  /** `null` before the first read. */
-  calendar: TodayCalendar | null;
   /** `null` if Google is not linked. */
-  tasks: StoredTasks | null;
+  google: StoredGoogle | null;
+  /** Today's events; `null` if the last read does not cover today. */
+  events: readonly DayEvent[] | null;
   error: string | null;
   loading: boolean;
+  link(): Promise<void>;
   onRefresh(): void;
 }) {
-  const calendarOff = calendar?.status === 'off';
-  if (calendarOff && !tasks) return <Welcome />;
+  if (!google) return <Welcome link={link} />;
 
-  const { overdue, today, upcoming, undated } = groupTasksByDate(tasks?.tasks ?? [], day);
+  const { overdue, today, upcoming, undated } = groupTasksByDate(google.tasks, day);
   const more = upcoming.length + undated.length;
-  // Only sums up the day once there is something read: "nothing today" must be true.
-  const hasRead = calendar?.status === 'ok' || Boolean(tasks?.readAt);
   return (
     <main>
       <header>
@@ -139,28 +118,32 @@ export function App({
           </button>
         </div>
         <h1>{greeting(time)}</h1>
-        {hasRead && (
+        {/* Only sums up the day once it was read: "nothing today" must be true. */}
+        {google.readAt && events && (
           <p class="lead">
             {daySummary({
-              events: calendar?.status === 'ok' ? calendar.events.length : 0,
+              events: events.length,
               tasks: overdue.length + today.length,
               overdue: overdue.length,
             })}
           </p>
         )}
       </header>
-      {calendar && <Agenda calendar={calendar} time={time} />}
-      {tasks && (
+      {error && (
+        <p class="hint">
+          {error} {google.readAt && `Mostrando a leitura de ${formatReadAt(google.readAt)}. `}
+          <a href="#google">Ver conta Google</a>
+        </p>
+      )}
+      {events && <Agenda events={events} time={time} />}
+      {google.readAt && (
         <section>
           <h2>Tarefas</h2>
-          {error && (
-            <p class="hint">
-              {error} {tasks.readAt && `Mostrando a leitura de ${formatReadAt(tasks.readAt)}. `}
-              <a href="#google">Ver conta do Google</a>
-            </p>
+          {overdue.length + today.length > 0 ? (
+            <TaskList tasks={[...overdue, ...today]} day={day} />
+          ) : (
+            <p class="hint">Nenhuma tarefa vence hoje.</p>
           )}
-          {overdue.length + today.length > 0 && <TaskList tasks={[...overdue, ...today]} day={day} />}
-          {tasks.readAt && overdue.length + today.length === 0 && <p class="hint">Nenhuma tarefa vence hoje.</p>}
           {more > 0 && (
             <a class="more" href="#tasks">
               {more === 1 ? 'Ver mais 1 tarefa' : `Ver mais ${more} tarefas`}
@@ -168,16 +151,6 @@ export function App({
             </a>
           )}
         </section>
-      )}
-      {calendarOff && (
-        <a class="primary" href="#calendar">
-          Ligar agenda
-        </a>
-      )}
-      {calendar && !tasks && (
-        <a class="primary" href="#google">
-          Vincular tarefas do Google
-        </a>
       )}
     </main>
   );

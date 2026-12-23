@@ -32,7 +32,7 @@ A linha `certificate SHA-256 digest` (o começo dela muda com a versão do `apks
 
 ## Saber se há versão nova
 
-O app não procura atualizações sozinho. A única conexão dele é a leitura das tarefas do Google, depois de vinculado (veja [tarefas do Google](google-tasks.md)). No fim de **Ajustes**, o número da versão é um link para a página de versões, que abre no navegador quando a pessoa toca nele. O app não manda nada nesse toque; o navegador só abre a página do GitHub.
+O app não procura atualizações sozinho. A única conexão dele é a leitura da agenda e das tarefas do Google, depois de vinculado (veja [conta Google](google-account.md)). No fim de **Ajustes**, o número da versão é um link para a página de versões, que abre no navegador quando a pessoa toca nele. O app não manda nada nesse toque; o navegador só abre a página do GitHub.
 
 Uma verificação automática, que a pessoa ligaria se quisesse, pode vir depois. Ela seria uma segunda conexão, com o GitHub.
 
@@ -41,7 +41,7 @@ Uma verificação automática, que a pessoa ligaria se quisesse, pode vir depois
 O APK de teste (artefato `jeeves-debug-apk` do CI, nos PRs e na `main`) é assinado com uma chave de depuração fixa, guardada no segredo `JEEVES_DEBUG_KEYSTORE_B64` (criado por `scripts/create-debug-key.sh`). Por isso um APK de teste instala por cima do anterior. O APK publicado usa outra chave, e o Android não o instala por cima do de teste. Para trocar:
 
 1. Desinstale o app de teste.
-2. Instale o APK publicado, ligue a agenda e vincule o Google de novo. O certificado é outro, e precisa do próprio cliente Android no Google Cloud ([tarefas do Google](google-tasks.md#configurar-o-google-cloud-uma-vez)).
+2. Instale o APK publicado e vincule o Google de novo. O certificado é outro, e precisa do próprio cliente Android no Google Cloud ([conta Google](google-account.md#configurar-o-google-cloud-uma-vez)).
 
 ## Para quem publica
 
