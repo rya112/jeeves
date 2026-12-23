@@ -123,7 +123,7 @@ adb shell "content insert --uri content://com.android.calendar/events --bind cal
   --bind title:s:$event --bind dtstart:l:$start --bind dtend:l:$((start + 30 * 60 * 1000)) --bind eventTimezone:s:UTC" ||
   fail "Could not create the test event."
 go_to today
-wait_for 'Atualizar' || fail "The Today screen did not come back."
+wait_for 'Vincular tarefas do Google' || fail "The Today screen did not come back."
 if grep -q "$event" emulator/text.txt; then fail "The calendar is off but showed an event."; fi
 go_to calendar
 wait_for 'Ligar agenda' || fail "The Calendar screen did not show up."
@@ -185,11 +185,13 @@ $delivered || fail "The $summary_time summary did not arrive with the event."
 echo "The summary arrived with the event."
 
 # Google: the emulator image does not include Google Play Services.
-go_to tasks
-wait_for 'Vincular Google' || fail "The Tasks screen did not show up."
+go_to google
+wait_for 'Vincular Google' || fail "The Google screen did not show up."
 scroll_to_button 'Vincular Google'
 tap 'text="Vincular Google"' || fail "Button to link Google not found."
-wait_for 'Não foi possível\|não foi concluído' || fail "Linking without Google services did not show the failure."
+wait_for 'Não foi possível\|não foi concluído\|não reconheceu' || fail "Linking without Google services did not show the failure."
+grep -q 'Resposta do Google: ' emulator/text.txt || fail "The failure did not show what Google answered."
+grep 'Resposta do Google: ' emulator/text.txt
 go_to today
 wait_for "$event" || fail "The Today screen did not come back after the Google failure."
 echo "Google: without Google services, the app says so and keeps working."

@@ -32,7 +32,7 @@ A linha `certificate SHA-256 digest` (o começo dela muda com a versão do `apks
 
 ## Saber se há versão nova
 
-O app não procura atualizações sozinho. A única conexão dele é a leitura das tarefas do Google, depois de vinculado (veja [tarefas do Google](google-tasks.md)). No rodapé da tela Hoje, o número da versão é um link para a página de versões, que abre no navegador quando a pessoa toca nele. O app não manda nada nesse toque; o navegador só abre a página do GitHub.
+O app não procura atualizações sozinho. A única conexão dele é a leitura das tarefas do Google, depois de vinculado (veja [tarefas do Google](google-tasks.md)). No fim de **Ajustes**, o número da versão é um link para a página de versões, que abre no navegador quando a pessoa toca nele. O app não manda nada nesse toque; o navegador só abre a página do GitHub.
 
 Uma verificação automática, que a pessoa ligaria se quisesse, pode vir depois. Ela seria uma segunda conexão, com o GitHub.
 

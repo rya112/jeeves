@@ -2,7 +2,7 @@ import preact from '@preact/preset-vite';
 import { defineConfig } from 'vite';
 
 /**
- * Which build is installed, to check in the footer: "v1.2.0" in published versions,
+ * Which build is installed, to check in Settings: "v1.2.0" in published versions,
  * "PR #45 · 0ac8aea" in CI, "local" elsewhere.
  */
 function buildLabel(): string {

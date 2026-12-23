@@ -6,7 +6,7 @@ O calendário do Android entrega os eventos da agenda, mas não as tarefas. Por 
 
 ## O que aparece
 
-- As tarefas abertas de todas as listas: atrasadas, de hoje, próximas e sem data. As concluídas ficam de fora.
+- Na tela Hoje, as atrasadas e as de hoje. Em **Tarefas**, todas as abertas, de todas as listas, inclusive as próximas e as sem data. As concluídas ficam de fora.
 - Só o dia, sem a hora: a API do Google não informa o horário de uma tarefa.
 - O app lê ao abrir, ao voltar para ele e no botão **Atualizar**. Sem internet, mostra a última leitura e diz de quando ela é.
 
@@ -41,6 +41,8 @@ O APK de teste e o publicado têm certificados diferentes. Para usar os dois, cr
 - **Pelo APK:** `apksigner verify --print-certs jeeves-X.Y.Z.apk`.
 
 ## Se não funcionar
+
+O app mostra a mensagem e, abaixo dela, a resposta do Google, com o código do erro. Ela não contém senha nem token; informe-a ao pedir ajuda.
 
 | Mensagem | O que conferir |
 |---|---|

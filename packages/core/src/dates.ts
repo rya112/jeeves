@@ -29,6 +29,29 @@ export function shortDay(day: string): string {
   return `${weekday} ${String(d).padStart(2, '0')}/${String(month).padStart(2, '0')}`;
 }
 
+const LONG_WEEKDAYS = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'] as const;
+const MONTHS = [
+  'janeiro',
+  'fevereiro',
+  'março',
+  'abril',
+  'maio',
+  'junho',
+  'julho',
+  'agosto',
+  'setembro',
+  'outubro',
+  'novembro',
+  'dezembro',
+] as const;
+
+/** "Terça, 22 de dezembro", for headings. */
+export function longDay(day: string): string {
+  const [year, month, d] = day.split('-').map(Number);
+  const weekday = LONG_WEEKDAYS[new Date(Date.UTC(year ?? 0, (month ?? 1) - 1, d ?? 1)).getUTCDay()];
+  return `${weekday}, ${d} de ${MONTHS[(month ?? 1) - 1]}`;
+}
+
 /** The time of `now` in the given time zone, as "HH:MM" (24 h). */
 export function timeInTimeZone(now: Date, timeZone: string = DEFAULT_TIME_ZONE): string {
   // h23: midnight comes out as "00", not "24".

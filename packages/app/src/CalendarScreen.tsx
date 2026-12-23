@@ -67,8 +67,8 @@ export function CalendarScreen({ storage, calendar, onChange }: { storage: AppSt
 
   const heading = (
     <>
-      <a class="back" href="#today">
-        ← Hoje
+      <a class="back" href="#settings">
+        ← Ajustes
       </a>
       <h1>Agenda</h1>
     </>

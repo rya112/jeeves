@@ -51,6 +51,22 @@ describe('read', () => {
     expect(await rejecting()).toBe('failed');
   });
 
+  it('keeps what Google answered, from the plugin or from the response', async () => {
+    const detailOf = (plugin: Partial<GoogleTasksPlugin>) =>
+      createGoogleTasks(fakePlugin(plugin))
+        .read()
+        .then(
+          () => 'did not fail',
+          (e: unknown) => (e as GoogleError).detail,
+        );
+    const fromPlugin = Object.assign(new Error('x'), { code: 'NOT_REGISTERED', data: { detail: '10: ' } });
+    expect(await detailOf({ taskLists: () => Promise.reject(fromPlugin) })).toBe('10: ');
+    const answer = (status: number, body: string) => detailOf({ tasks: async () => ({ status, body }) });
+    expect(await answer(403, '{"error":{"message":"API is disabled"}}')).toBe('HTTP 403: API is disabled');
+    expect(await answer(500, '<html>')).toBe('HTTP 500');
+    expect(await answer(500, 'null')).toBe('HTTP 500');
+  });
+
   it('endless pagination: fails instead of showing half of it', async () => {
     const tasks = vi.fn(async () => ok({ items: [], nextPageToken: 'always' }));
     expect(await reasonOf(createGoogleTasks(fakePlugin({ tasks })).read())).toBe('failed');

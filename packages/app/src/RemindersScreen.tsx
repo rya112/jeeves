@@ -120,8 +120,8 @@ export function RemindersScreen({
   if (!saved) {
     return (
       <main>
-        <a class="back" href="#today">
-          ← Hoje
+        <a class="back" href="#settings">
+          ← Ajustes
         </a>
         <h1>Avisos</h1>
         <p class={error ? 'error' : 'hint'}>{error ?? 'Carregando…'}</p>
@@ -133,8 +133,8 @@ export function RemindersScreen({
 
   return (
     <main>
-      <a class="back" href="#today">
-        ← Hoje
+      <a class="back" href="#settings">
+        ← Ajustes
       </a>
       <h1>Avisos</h1>
       <p>

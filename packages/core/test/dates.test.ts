@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addDays, dayInTimeZone, isValidDate, isValidTime, shortDay, timeInTimeZone } from '../src/dates.ts';
+import { addDays, dayInTimeZone, isValidDate, isValidTime, longDay, shortDay, timeInTimeZone } from '../src/dates.ts';
 
 describe('dayInTimeZone', () => {
   it('uses the day in São Paulo, not in UTC', () => {
@@ -48,4 +48,9 @@ describe('isValidDate and isValidTime', () => {
     expect(['00:00', '23:59'].every(isValidTime)).toBe(true);
     expect(['24:00', '7:00', '12:60'].some(isValidTime)).toBe(false);
   });
+});
+
+it('longDay writes the day out', () => {
+  expect(longDay('2026-12-22')).toBe('Terça, 22 de dezembro');
+  expect(longDay('2027-03-07')).toBe('Domingo, 7 de março');
 });

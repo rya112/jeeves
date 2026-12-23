@@ -86,3 +86,30 @@ export function parseCalendarSettings(value: unknown): CalendarSettings {
   const hidden = Array.isArray(v.hidden) ? v.hidden.filter((x): x is string => typeof x === 'string') : [];
   return { enabled: v.enabled === true, hidden };
 }
+
+/** The day split around the current time, for the Today screen. */
+export interface DayAgenda {
+  readonly allDay: readonly DayEvent[];
+  /** The event to highlight: the one happening now or, without one, the next to start. */
+  readonly focus: DayEvent | null;
+  readonly ongoing: boolean;
+  /** What is still to come or has no known end, besides the highlighted one. */
+  readonly later: readonly DayEvent[];
+  readonly past: readonly DayEvent[];
+}
+
+/** `events` from `eventsOnDay`; `time` is "HH:MM" on that same day. */
+export function splitDay(events: readonly DayEvent[], time: string): DayAgenda {
+  const timed = events.filter((e) => !e.allDay);
+  const isPast = (e: DayEvent) => e.endTime !== null && e.endTime <= time;
+  const open = timed.filter((e) => !isPast(e));
+  const current = open.find((e) => e.startTime !== null && e.startTime <= time && e.endTime !== null);
+  const focus = current ?? open.find((e) => e.startTime !== null && e.startTime > time) ?? null;
+  return {
+    allDay: events.filter((e) => e.allDay),
+    focus,
+    ongoing: current !== undefined,
+    later: open.filter((e) => e !== focus),
+    past: timed.filter(isPast),
+  };
+}
