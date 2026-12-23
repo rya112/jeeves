@@ -1,88 +1,81 @@
-import { addDays, shortDay, type Task } from '@jeeves/core';
-import type { TodayCalendar } from './calendar.ts';
+import { addDays, type DayEvent, shortDay, type Task } from '@jeeves/core';
 
-/** "ontem", "amanhã", "ter 08/12"… Only for dates other than today. */
+const ICONS = {
+  today: 'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4',
+  tasks: 'M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01',
+  settings: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 5a2 2 0 1 0 0 4 2 2 0 0 0 0-4M9 15a2 2 0 1 0 0 4 2 2 0 0 0 0-4',
+  next: 'M9 6l6 6-6 6',
+  refresh: 'M20 11a8 8 0 1 0-2 6M20 5v6h-6',
+  calendar: 'M6 5h12a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2M4 10h16M8 3v4M16 3v4',
+  bell: 'M6 16v-5a6 6 0 0 1 12 0v5l2 2H4zM10 21h4',
+} as const;
+
+export type IconName = keyof typeof ICONS;
+
+export function Icon({ name, class: extra }: { name: IconName; class?: string }) {
+  return (
+    <svg class={extra ? `icon ${extra}` : 'icon'} viewBox="0 0 24 24" aria-hidden="true">
+      <path d={ICONS[name]} />
+    </svg>
+  );
+}
+
+const TABS = [
+  { id: 'today', label: 'Hoje' },
+  { id: 'tasks', label: 'Tarefas' },
+  { id: 'settings', label: 'Ajustes' },
+] as const;
+
+export type Tab = (typeof TABS)[number]['id'];
+
+export function TabBar({ current }: { current: Tab }) {
+  return (
+    <nav class="tabs" aria-label="Principal">
+      {TABS.map((t) => (
+        <a key={t.id} href={`#${t.id}`} aria-current={t.id === current ? 'page' : undefined}>
+          <Icon name={t.id} />
+          {t.label}
+        </a>
+      ))}
+    </nav>
+  );
+}
+
+/** "ontem", "hoje", "amanhã", "ter 08/12"… */
 export function dateLabel(due: string, day: string): string {
+  if (due === day) return 'hoje';
   if (due === addDays(day, -1)) return 'ontem';
   return due === addDays(day, 1) ? 'amanhã' : shortDay(due);
 }
 
-export function TaskSection({
-  title,
-  tasks,
-  day,
-  collapsed = false,
-}: {
-  title: string;
-  tasks: readonly Task[];
-  day: string;
-  /** Starts closed, with the count in the title (upcoming and undated). */
-  collapsed?: boolean;
-}) {
-  if (tasks.length === 0) return null;
-  const list = (
-    <ul>
+export function TaskList({ tasks, day }: { tasks: readonly Task[]; day: string }) {
+  return (
+    <ul class="list">
       {tasks.map((t) => (
         <li key={t.id} class="row">
-          <span class="title">
-            {t.title}
-            {t.due !== null && t.due !== day && <span class={t.due < day ? 'date overdue' : 'date'}> · {dateLabel(t.due, day)}</span>}
-          </span>
+          <span class="title">{t.title}</span>
+          {t.due !== null && <span class={t.due < day ? 'when overdue' : 'when'}>{dateLabel(t.due, day)}</span>}
         </li>
       ))}
     </ul>
   );
-  if (!collapsed) {
-    return (
-      <section>
-        <h2>{title}</h2>
-        {list}
-      </section>
-    );
-  }
-  return (
-    <details>
-      <summary>
-        <h2>
-          {title} ({tasks.length})
-        </h2>
-      </summary>
-      {list}
-    </details>
-  );
 }
 
-/** The day's appointments from the device's calendar. */
-export function CalendarSection({ calendar }: { calendar: TodayCalendar | null }) {
-  if (calendar === null || calendar.status === 'off') return null;
-  if (calendar.status !== 'ok') {
-    return (
-      <p class="hint problem">
-        {calendar.status === 'no-permission'
-          ? 'A agenda está ligada, mas o Android não deixa mais o app ler o calendário.'
-          : 'Não foi possível ler a agenda agora.'}{' '}
-        <a href="#calendar">Ver agenda</a>
-      </p>
-    );
-  }
+function eventStart(e: DayEvent): string {
+  if (e.allDay) return 'Dia todo';
+  return e.startTime ?? '00:00';
+}
+
+export function EventList({ events }: { events: readonly DayEvent[] }) {
   return (
-    <section aria-label="Agenda de hoje">
-      <h2>Agenda</h2>
-      {calendar.events.length === 0 ? (
-        <p class="hint">Nenhum compromisso hoje.</p>
-      ) : (
-        <ul>
-          {calendar.events.map((e) => (
-            <li key={e.id} class="row">
-              <span class="event-time">{e.allDay ? 'Dia todo' : (e.startTime ?? (e.endTime ? `até ${e.endTime}` : 'O dia todo'))}</span>
-              <span class="title">
-                {e.title}
-                {!e.allDay && e.startTime && e.endTime && <span class="date"> até {e.endTime}</span>}
-              </span>
-            </li>
-          ))}
-        </ul>
-      )}
-    </section>
+    <ul class="list">
+      {events.map((e) => (
+        <li key={e.id} class="row">
+          <span class="event-time">{eventStart(e)}</span>
+          <span class="title">{e.title}</span>
+          {!e.allDay && e.endTime && <span class="when">até {e.endTime}</span>}
+        </li>
+      ))}
+    </ul>
   );
 }

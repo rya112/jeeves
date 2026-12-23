@@ -1,12 +1,22 @@
+/* Inside the app: nothing is fetched. Licence in public/licenses. */
+@font-face {
+  font-family: "Hanken Grotesk";
+  font-weight: 100 900;
+  font-display: block;
+  src: url("@fontsource-variable/hanken-grotesk/files/hanken-grotesk-latin-wght-normal.woff2") format("woff2");
+}
+
 /* Light and dark colours, following the system theme. */
 :root {
   --background: #ffffff;
-  --surface: #f1f1f4;
-  --text: #000000;
-  --muted: #8e8e93;
-  --accent: #2481cc;
+  --surface: #f5f2f5;
+  --text: #1b1620;
+  --muted: #665d6b;
+  --accent: #8e1f45;
   --on-accent: #ffffff;
-  --danger: #d14e4e;
+  --note: #f3d3dd;
+  --line: #e4dee5;
+  --danger: #b3261e;
   color-scheme: light dark;
   /*
    * Room for the system bars (clock and battery on top, navigation at the bottom). On Android,
@@ -20,13 +30,15 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --background: #17212b;
-    --surface: #232e3c;
-    --text: #f5f5f5;
-    --muted: #708499;
-    --accent: #5288c1;
-    --on-accent: #ffffff;
-    --danger: #ec3942;
+    --background: #161218;
+    --surface: #241d28;
+    --text: #f6f1f6;
+    --muted: #b3a8b8;
+    --accent: #f29ab5;
+    --on-accent: #2b0a17;
+    --note: #5d1a32;
+    --line: #38303d;
+    --danger: #ffb4ab;
   }
 }
 
@@ -39,7 +51,8 @@ body {
   background: var(--background);
   color: var(--text);
   font:
-    16px / 1.4 system-ui,
+    16px / 1.4 "Hanken Grotesk",
+    system-ui,
     -apple-system,
     "Segoe UI",
     Roboto,
@@ -48,36 +61,91 @@ body {
 }
 
 main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
   max-width: 640px;
   margin: 0 auto;
-  padding: calc(16px + var(--inset-top)) calc(16px + var(--inset-right)) calc(24px + var(--inset-bottom)) calc(16px + var(--inset-left));
+  /* The last part leaves room for the tab bar. */
+  padding: calc(20px + var(--inset-top)) calc(20px + var(--inset-right)) calc(96px + var(--inset-bottom)) calc(20px + var(--inset-left));
 }
 
-header {
-  display: flex;
-  gap: 16px;
-  align-items: center;
-  margin-bottom: 8px;
+main p {
+  margin: 0;
 }
 
 h1 {
   margin: 0;
-  font-size: 24px;
+  font-size: 34px;
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
 }
 
 h2 {
-  margin: 20px 0 6px;
-  font-size: 13px;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  margin: 0 0 4px;
+  font-size: 18px;
+  font-weight: 700;
+}
+
+h2.overdue {
+  color: var(--danger);
+}
+
+a {
+  color: var(--accent);
+}
+
+.lead {
+  font-size: 17px;
   color: var(--muted);
 }
 
 .hint {
-  margin: 0;
   color: var(--muted);
-  font-size: 14px;
+  font-size: 15px;
+}
+
+.icon {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Tab bar */
+.tabs {
+  position: fixed;
+  inset: auto 0 0;
+  display: flex;
+  justify-content: center;
+  padding: 6px calc(12px + var(--inset-right)) calc(6px + var(--inset-bottom)) calc(12px + var(--inset-left));
+  border-top: 1px solid var(--line);
+  background: var(--background);
+}
+
+.tabs a {
+  flex: 1;
+  max-width: 200px;
+  min-height: 56px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.tabs a[aria-current] {
+  color: var(--accent);
+  font-weight: 700;
 }
 
 .error {
@@ -89,26 +157,104 @@ h2 {
   font-size: 14px;
 }
 
-/* List */
-ul {
+.battery-help p {
+  margin-bottom: 10px;
+  font-size: 15px;
+}
+
+.error p + p {
+  margin-top: 6px;
+}
+
+.error-detail {
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+/* Lists */
+.list {
   margin: 0;
   padding: 0;
   list-style: none;
-  border-radius: 12px;
-  background: var(--surface);
-  overflow: hidden;
+}
+
+.list > li {
+  border-top: 1px solid var(--line);
 }
 
 .row {
   display: flex;
-  gap: 4px;
+  gap: 14px;
   align-items: center;
   min-height: 52px;
-  padding: 0 4px 0 12px;
+  padding: 8px 0;
 }
 
-.row + .row {
-  border-top: 1px solid color-mix(in srgb, var(--muted) 25%, transparent);
+.row .title {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.when {
+  flex: none;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.when.overdue {
+  color: var(--danger);
+  font-weight: 600;
+}
+
+.event-time {
+  flex: none;
+  min-width: 48px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.more {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 48px;
+  border-top: 1px solid var(--line);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.setting {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  min-height: 76px;
+  padding: 8px 0;
+  color: var(--text);
+  text-decoration: none;
+}
+
+.setting > span {
+  flex: 1;
+  display: grid;
+}
+
+.setting strong {
+  font-weight: 600;
+}
+
+.setting-icon {
+  color: var(--accent);
+}
+
+.setting-next {
+  color: var(--muted);
+}
+
+.note {
+  padding: 18px 20px;
+  border-radius: 20px;
+  background: var(--note);
 }
 
 button {
@@ -117,12 +263,6 @@ button {
   border: 0;
   background: none;
   cursor: pointer;
-}
-
-.row .title {
-  flex: 1;
-  padding: 14px 6px;
-  overflow-wrap: anywhere;
 }
 
 input {
@@ -139,8 +279,9 @@ input {
 .primary,
 .secondary {
   min-height: 44px;
-  padding: 10px 16px;
-  border-radius: 8px;
+  padding: 11px 20px;
+  border-radius: 24px;
+  font-weight: 600;
 }
 
 .primary {
@@ -149,7 +290,8 @@ input {
 }
 
 button.secondary {
-  background: var(--surface);
+  border: 1px solid var(--line);
+  background: var(--background);
   color: var(--text);
 }
 
@@ -169,52 +311,20 @@ button:disabled {
   width: auto;
 }
 
-.date {
-  color: var(--muted);
-  font-size: 14px;
-}
-
-.date.overdue {
-  color: var(--danger);
-}
-
-/* Sections that start closed (upcoming, undated) */
-details > summary {
-  list-style: none;
+/* What has already happened starts closed. */
+summary {
+  min-height: 44px;
+  padding: 10px 0;
+  color: var(--accent);
+  font-weight: 600;
   cursor: pointer;
 }
 
-details > summary::-webkit-details-marker {
-  display: none;
-}
-
-details > summary h2 {
-  display: inline-block;
-}
-
-details > summary h2::after {
-  content: " ▸";
-}
-
-details[open] > summary h2::after {
-  content: " ▾";
-}
-
-.footer {
-  margin-top: 32px;
-  text-align: center;
-  font-size: 13px;
-  color: var(--muted);
-}
-
-.footer a,
 a.back {
+  justify-self: start;
+  min-height: 44px;
+  padding: 10px 0;
   color: var(--muted);
-}
-
-a.back {
-  display: inline-block;
-  margin-bottom: 12px;
 }
 
 /* Settings screens */
@@ -235,18 +345,9 @@ a.back {
 .card {
   display: grid;
   gap: 8px;
-  padding: 12px;
-  border-radius: 12px;
+  padding: 16px;
+  border-radius: 20px;
   background: var(--surface);
-}
-
-/* Two cards in a row (explanation and status) do not touch. */
-.card + .card {
-  margin-top: 12px;
-}
-
-.card-text {
-  margin: 0;
 }
 
 .card h2 {
@@ -260,42 +361,10 @@ a.back {
   gap: 6px;
 }
 
-.battery-help {
-  margin-top: 24px;
-  font-size: 14px;
-}
-
-.battery-help > summary {
-  min-height: 44px;
-  padding: 10px 0;
-  color: var(--accent);
-}
-
-.battery-help > summary::after {
-  content: " ▸";
-}
-
-.battery-help[open] > summary::after {
-  content: " ▾";
-}
-
-/* Calendar (#11) */
-.event-time {
-  flex: none;
-  min-width: 64px;
-  color: var(--muted);
-  font-size: 14px;
-  font-variant-numeric: tabular-nums;
-}
-
-.problem {
-  margin: 8px 0;
-}
-
 .calendars {
   border: 0;
   padding: 0;
-  margin: 24px 0 0;
+  margin: 0;
 }
 
 .calendars legend {
@@ -310,6 +379,7 @@ a.back {
 }
 
 .calendar-checkbox {
+  accent-color: var(--accent);
   width: 22px;
   height: 22px;
   flex: none;
@@ -331,8 +401,93 @@ a.back {
 }
 
 /* Today screen */
+.top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+  color: var(--muted);
+}
+
+h1 + .lead,
+h1 + .hint {
+  margin-top: 8px;
+}
+
 .refresh {
-  margin-left: auto;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--text);
+}
+
+.refresh svg {
+  width: 20px;
+  height: 20px;
+}
+
+.refresh.loading svg {
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .refresh.loading svg {
+    animation: none;
+  }
+}
+
+/* The event happening now, or the next one. */
+.focus {
+  display: grid;
+  gap: 4px;
+  padding: 18px 20px;
+  border-radius: 20px;
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.focus h2 {
+  margin: 0;
+  font-size: 23px;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.focus-time {
+  font-size: 17px;
+  font-weight: 600;
+}
+
+/* First use */
+.welcome section {
+  display: grid;
+  gap: 10px;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+}
+
+.welcome-banner {
+  display: grid;
+  place-items: end start;
+  height: calc(200px + var(--inset-top));
+  margin: calc(-20px - var(--inset-top)) calc(-20px - var(--inset-right)) 0 calc(-20px - var(--inset-left));
+  padding: 20px;
+  /* The brand colour, the same in both themes. */
+  background: #8e1f45;
+  color: #ffffff;
+  font-size: 56px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.03em;
 }
 
 /* Link that looks like a button. */

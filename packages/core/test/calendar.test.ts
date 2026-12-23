@@ -2,12 +2,14 @@ import { describe, expect, it } from 'vitest';
 import {
   type CalendarEvent,
   calendarWindow,
+  type DayEvent,
   DEFAULT_CALENDAR_SETTINGS,
   DEFAULT_REMINDER_SETTINGS,
   describeEvent,
   eventsOnDay,
   parseCalendarSettings,
   planReminders,
+  splitDay,
 } from '../src/index.ts';
 
 const SP = 'America/Sao_Paulo'; // UTC-3, no daylight saving
@@ -98,5 +100,39 @@ describe('morning summary with the calendar', () => {
       days: 1,
     });
     expect(reminder?.lines.slice(0, 2)).toEqual(['📅 09:00–10:00 Reunião', '1 tarefa para hoje:']);
+  });
+});
+
+describe('splitDay', () => {
+  const event = (id: string, startTime: string | null, endTime: string | null, allDay = false): DayEvent => ({
+    id,
+    title: id,
+    startTime,
+    endTime,
+    allDay,
+  });
+  const day = [
+    event('birthday', null, null, true),
+    event('meeting', '09:00', '10:00'),
+    event('lunch', '12:00', '13:00'),
+    event('gym', '18:00', '19:00'),
+  ];
+  const ids = (events: readonly DayEvent[]) => events.map((e) => e.id);
+
+  it('before, during and after: highlights the current event or the next one', () => {
+    const early = splitDay(day, '08:00');
+    expect([early.focus?.id, early.ongoing, ids(early.later), ids(early.past)]).toEqual(['meeting', false, ['lunch', 'gym'], []]);
+    const during = splitDay(day, '09:00');
+    expect([during.focus?.id, during.ongoing, ids(during.later)]).toEqual(['meeting', true, ['lunch', 'gym']]);
+    const between = splitDay(day, '10:00');
+    expect([between.focus?.id, between.ongoing, ids(between.past)]).toEqual(['lunch', false, ['meeting']]);
+    const late = splitDay(day, '21:00');
+    expect([late.focus, ids(late.later), ids(late.past)]).toEqual([null, [], ['meeting', 'lunch', 'gym']]);
+    expect(ids(late.allDay)).toEqual(['birthday']);
+  });
+
+  it('no known end, or started on an earlier day: stays in the list, without the highlight', () => {
+    const split = splitDay([event('shift', null, '08:00'), event('reminder', '07:00', null)], '07:30');
+    expect([split.focus, ids(split.later), ids(split.past)]).toEqual([null, ['shift', 'reminder'], []]);
   });
 });

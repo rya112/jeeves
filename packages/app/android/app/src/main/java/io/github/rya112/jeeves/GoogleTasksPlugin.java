@@ -55,6 +55,7 @@ public class GoogleTasksPlugin extends Plugin {
     private static final String TASKS_URL = "https://tasks.googleapis.com/tasks/v1/lists";
     private static final String REVOKE_URL = "https://oauth2.googleapis.com/revoke";
     private static final int MAX_RESPONSE_BYTES = 4 * 1024 * 1024;
+    private static final int MAX_DETAIL_LENGTH = 200;
     private static final int CONNECT_TIMEOUT_MS = 10_000;
     private static final int READ_TIMEOUT_MS = 30_000;
 
@@ -67,10 +68,13 @@ public class GoogleTasksPlugin extends Plugin {
     private static final class GoogleFailure extends Exception {
 
         final String code;
+        /** What Google answered, shown on screen to find the cause. Never the token. */
+        final String detail;
 
-        GoogleFailure(String code) {
+        GoogleFailure(String code, String detail) {
             super(code);
             this.code = code;
+            this.detail = detail;
         }
     }
 
@@ -101,11 +105,11 @@ public class GoogleTasksPlugin extends Plugin {
                     finishConnect(call, result);
                     return;
                 }
-                if (pendingConnect != null) reject(pendingConnect, "CANCELLED");
+                if (pendingConnect != null) reject(pendingConnect, new GoogleFailure("CANCELLED", "replaced"));
                 pendingConnect = call;
                 googleScreen.launch(new IntentSenderRequest.Builder(screen.getIntentSender()).build());
             })
-            .addOnFailureListener(getActivity(), e -> reject(call, codeOf(e)));
+            .addOnFailureListener(getActivity(), e -> reject(call, failureOf(e)));
     }
 
     private void onGoogleScreenResult(ActivityResult activityResult) {
@@ -115,19 +119,20 @@ public class GoogleTasksPlugin extends Plugin {
         if (call == null) return;
         Intent data = activityResult.getData();
         try {
-            if (data == null) throw new GoogleFailure("CANCELLED");
+            if (data == null) throw new GoogleFailure("CANCELLED", "no result (" + activityResult.getResultCode() + ")");
             finishConnect(call, client().getAuthorizationResultFromIntent(data));
         } catch (ApiException e) {
-            String code = codeOf(e);
-            reject(call, activityResult.getResultCode() != Activity.RESULT_OK && code.equals("FAILED") ? "CANCELLED" : code);
+            GoogleFailure failure = failureOf(e);
+            boolean closed = activityResult.getResultCode() != Activity.RESULT_OK && failure.code.equals("FAILED");
+            reject(call, closed ? new GoogleFailure("CANCELLED", failure.detail) : failure);
         } catch (GoogleFailure e) {
-            reject(call, e.code);
+            reject(call, e);
         }
     }
 
     private static void finishConnect(PluginCall call, AuthorizationResult result) {
         if (result.getAccessToken() != null && result.getGrantedScopes().contains(SCOPE.getScopeUri())) call.resolve();
-        else reject(call, "CANCELLED");
+        else reject(call, new GoogleFailure("CANCELLED", "permission not granted"));
     }
 
     /** The account's task lists, one page at a time. */
@@ -172,7 +177,7 @@ public class GoogleTasksPlugin extends Plugin {
                 }
                 call.resolve(response);
             } catch (GoogleFailure e) {
-                reject(call, e.code);
+                reject(call, e);
             }
         });
     }
@@ -199,7 +204,7 @@ public class GoogleTasksPlugin extends Plugin {
     /** A read token, without opening any screen. */
     private String accessToken() throws GoogleFailure {
         AuthorizationResult result = await(client().authorize(authorizationRequest()));
-        if (result.hasResolution() || result.getAccessToken() == null) throw new GoogleFailure("RECONNECT");
+        if (result.hasResolution() || result.getAccessToken() == null) throw new GoogleFailure("RECONNECT", null);
         return result.getAccessToken();
     }
 
@@ -207,18 +212,28 @@ public class GoogleTasksPlugin extends Plugin {
         try {
             return Tasks.await(task, READ_TIMEOUT_MS, TimeUnit.MILLISECONDS);
         } catch (ExecutionException e) {
-            throw new GoogleFailure(codeOf(e.getCause()));
+            throw failureOf(e.getCause());
         } catch (TimeoutException e) {
-            throw new GoogleFailure("OFFLINE");
+            throw new GoogleFailure("OFFLINE", "timeout");
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            throw new GoogleFailure("FAILED");
+            throw new GoogleFailure("FAILED", "interrupted");
         }
     }
 
-    private static String codeOf(Throwable e) {
-        if (!(e instanceof ApiException)) return "FAILED";
-        switch (((ApiException) e).getStatusCode()) {
+    private static GoogleFailure failureOf(Throwable e) {
+        if (!(e instanceof ApiException)) return new GoogleFailure("FAILED", e == null ? null : e.getClass().getSimpleName());
+        ApiException failure = (ApiException) e;
+        String message = failure.getMessage();
+        String detail = message == null ? String.valueOf(failure.getStatusCode()) : message;
+        if (detail.length() > MAX_DETAIL_LENGTH) detail = detail.substring(0, MAX_DETAIL_LENGTH);
+        // Google also reports a missing registration as "cancelled": 16 with "[28444] Developer console is not set up correctly".
+        if (detail.contains("[28444]")) return new GoogleFailure("NOT_REGISTERED", detail);
+        return new GoogleFailure(codeOf(failure.getStatusCode()), detail);
+    }
+
+    private static String codeOf(int status) {
+        switch (status) {
             case CommonStatusCodes.NETWORK_ERROR:
             case CommonStatusCodes.TIMEOUT:
                 return "OFFLINE";
@@ -233,8 +248,10 @@ public class GoogleTasksPlugin extends Plugin {
         }
     }
 
-    private static void reject(PluginCall call, String code) {
-        call.reject("Google: " + code, code);
+    private static void reject(PluginCall call, GoogleFailure failure) {
+        JSObject data = new JSObject();
+        if (failure.detail != null) data.put("detail", failure.detail);
+        call.reject("Google: " + failure.code, failure.code, data);
     }
 
     /** GET, or POST if there is a `form`. Status 0: offline. */

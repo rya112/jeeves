@@ -5,7 +5,7 @@ O Jeeves manda até dois avisos por dia, agendados no próprio celular, sem serv
 - **Resumo da manhã** (padrão 07:00): os compromissos do dia e as tarefas que vencem, com as atrasadas primeiro.
 - **Check-in da noite** (padrão 21:30): as tarefas em aberto. Só sai se houver alguma.
 
-Cada aviso fala só do que está ligado, a [agenda](calendar.md) e as [tarefas do Google](google-tasks.md). Sem nenhuma das duas, nada é agendado. Os horários, as férias (um período em que nada sai) e o liga/desliga ficam em **🔔 Avisos**, no rodapé da tela Hoje.
+Cada aviso fala só do que está ligado, a [agenda](calendar.md) e as [tarefas do Google](google-tasks.md). Sem nenhuma das duas, nada é agendado. Os horários, as férias (um período em que nada sai) e o liga/desliga ficam em **Ajustes › Quando ele avisa**.
 
 ## Limite importante: a última leitura
 

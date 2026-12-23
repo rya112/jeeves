@@ -2,13 +2,15 @@ export {
   type CalendarEvent,
   type CalendarSettings,
   calendarWindow,
+  type DayAgenda,
   type DayEvent,
   DEFAULT_CALENDAR_SETTINGS,
   describeEvent,
   eventsOnDay,
   parseCalendarSettings,
+  splitDay,
 } from './calendar.ts';
-export { addDays, DEFAULT_TIME_ZONE, dayInTimeZone, isValidDate, isValidTime, shortDay, timeInTimeZone } from './dates.ts';
+export { addDays, DEFAULT_TIME_ZONE, dayInTimeZone, isValidDate, isValidTime, longDay, shortDay, timeInTimeZone } from './dates.ts';
 export {
   DEFAULT_REMINDER_SETTINGS,
   isOnVacation,

@@ -9,7 +9,7 @@ Não abra uma issue pública para falha de segurança. Sem conta no GitHub, escr
 Ajuda incluir:
 
 - o que a falha permite fazer, e quem conseguiria;
-- os passos para reproduzir, com a versão do app (rodapé da tela Hoje) e do Android;
+- os passos para reproduzir, com a versão do app (no fim de Ajustes) e do Android;
 - se você já sabe, onde está no código.
 
 Não mande senhas, tokens nem dados pessoais reais. Se precisar de um exemplo, crie um com dados inventados.

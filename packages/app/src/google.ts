@@ -20,9 +20,12 @@ const MESSAGE: Record<FailureReason, string> = {
 
 export class GoogleError extends Error {
   readonly reason: FailureReason;
-  constructor(reason: FailureReason) {
+  /** What Google answered (code and text), to find the cause; never the token. */
+  readonly detail: string | null;
+  constructor(reason: FailureReason, detail: string | null = null) {
     super(MESSAGE[reason]);
     this.reason = reason;
+    this.detail = detail;
   }
 }
 
@@ -61,16 +64,30 @@ const REASON_BY_CODE: Record<string, FailureReason> = {
 
 function toGoogleError(e: unknown): GoogleError {
   if (e instanceof GoogleError) return e;
-  return new GoogleError(REASON_BY_CODE[(e as { code?: string } | null)?.code ?? ''] ?? 'failed');
+  const { code, data } = (e ?? {}) as { code?: string; data?: { detail?: unknown } };
+  const detail = typeof data?.detail === 'string' ? data.detail : null;
+  return new GoogleError(REASON_BY_CODE[code ?? ''] ?? 'failed', detail);
 }
 
-function bodyOrThrow({ status, body }: GoogleResponse): string {
+/** "HTTP 403: Google Tasks API has not been used in project…", from an error response. */
+function describeResponse({ status, body }: GoogleResponse): string {
+  let message: unknown;
+  try {
+    message = (JSON.parse(body) as { error?: { message?: unknown } } | null)?.error?.message;
+  } catch {
+    // Not JSON: the status alone will do.
+  }
+  return typeof message === 'string' ? `HTTP ${status}: ${message.slice(0, 200)}` : `HTTP ${status}`;
+}
+
+function bodyOrThrow(response: GoogleResponse): string {
+  const { status, body } = response;
   if (status === 200) return body;
   if (status === 0) throw new GoogleError('offline');
-  if (status === 401) throw new GoogleError('reconnect');
+  if (status === 401) throw new GoogleError('reconnect', describeResponse(response));
   // 403 is also used for too many requests, which goes away by itself.
-  if (status === 403 && !/rateLimitExceeded|quotaExceeded/i.test(body)) throw new GoogleError('api-disabled');
-  throw new GoogleError('failed');
+  if (status === 403 && !/rateLimitExceeded|quotaExceeded/i.test(body)) throw new GoogleError('api-disabled', describeResponse(response));
+  throw new GoogleError('failed', describeResponse(response));
 }
 
 async function readAllPages<T>(request: (pageToken?: string) => Promise<GoogleResponse>, parse: (body: string) => Page<T>): Promise<T[]> {

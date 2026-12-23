@@ -34,17 +34,17 @@ O app abre na tela **Hoje** e convida a ligar as duas fontes. Cada uma é opcion
 - **Ligar agenda:** mostra os eventos do calendário do celular. O Android pede a permissão de ler a agenda.
 - **Vincular tarefas do Google:** abre a tela do Google para você escolher a conta e permitir a leitura. O APK precisa estar cadastrado no Google Cloud ([tarefas do Google](google-tasks.md#configurar-o-google-cloud-uma-vez)).
 
-Em **🔔 Avisos**, no rodapé, dá para ligar o resumo da manhã e o check-in da noite.
+Em **Ajustes**, dá para ligar o resumo da manhã e o check-in da noite.
 
 O app só lê. Para criar, mudar ou concluir, use os apps do Google.
 
 ## Atualizar
 
-O app não procura versões novas sozinho. O número da versão, no rodapé da tela Hoje, é um link para a página de versões. Quando houver uma nova, baixe o APK e instale por cima do que você tem, como no passo 2. A configuração continua lá.
+O app não procura versões novas sozinho. O número da versão, no fim de **Ajustes**, é um link para a página de versões. Quando houver uma nova, baixe o APK e instale por cima do que você tem, como no passo 2. A configuração continua lá.
 
 ## Desinstalar
 
-Em **✅ Tarefas**, toque em **Desvincular** antes, para tirar o acesso do app na sua conta Google. Depois, desinstale como qualquer app. Nada se perde: a agenda e as tarefas estão no Google.
+Em **Ajustes › Tarefas do Google**, toque em **Desvincular** antes, para tirar o acesso do app na sua conta Google. Depois, desinstale como qualquer app. Nada se perde: a agenda e as tarefas estão no Google.
 
 ## Problemas
 

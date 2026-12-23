@@ -2,7 +2,7 @@
 
 Obrigado pelo interesse. O Jeeves é um projeto independente feito no Brasil, com um rumo bem definido. Por isso, **comece por uma issue**: conte o que quer mudar antes de escrever o código, para não gastar seu tempo num PR que não vai entrar.
 
-- **Erro:** abra uma [issue](https://github.com/rya112/jeeves/issues) com os passos, a versão do app (rodapé da tela Hoje) e o modelo do celular. Não anexe dados reais.
+- **Erro:** abra uma [issue](https://github.com/rya112/jeeves/issues) com os passos, a versão do app (no fim de Ajustes) e o modelo do celular. Não anexe dados reais.
 - **Ideia:** abra uma issue explicando o problema que ela resolve.
 - **Falha de segurança:** não abra issue. Siga o [SECURITY.md](SECURITY.md).
 

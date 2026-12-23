@@ -4,7 +4,7 @@ A tela Hoje e o resumo da manhã mostram os compromissos do calendário do próp
 
 ## Ligar
 
-A agenda começa desligada. Em **📅 Agenda**, no rodapé da tela Hoje, toque em **Ligar agenda**; só então o Android pede a permissão "Agenda" (`READ_CALENDAR`).
+A agenda começa desligada. Em **Ajustes › Agenda**, toque em **Ligar agenda**; só então o Android pede a permissão "Agenda" (`READ_CALENDAR`).
 
 Ligada, a mesma tela lista os calendários do celular, com a conta de cada um. Os desmarcados não aparecem no app. O app guarda os desmarcados, não os marcados: um calendário novo entra sozinho.
 
@@ -12,7 +12,7 @@ Ligada, a mesma tela lista os calendários do celular, com a conta de cada um. O
 
 ## O que aparece
 
-- **Tela Hoje**: os eventos do dia, os de dia todo primeiro e depois pela hora.
+- **Tela Hoje**: em destaque, o compromisso de agora ou o próximo. Depois, os de dia todo, os que faltam e, recolhidos em "Mais cedo", os que já passaram.
 - **Resumo da manhã** ([avisos](reminders.md)): uma linha "📅" com os eventos daquele dia.
 
 Ficam de fora os eventos cancelados e os convites que a pessoa recusou. Eventos repetidos vêm já expandidos pelo Android. Os horários seguem o fuso do celular; os de dia todo ficam no dia marcado em qualquer fuso.

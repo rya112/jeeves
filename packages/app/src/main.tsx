@@ -1,14 +1,17 @@
 import { Capacitor } from '@capacitor/core';
-import { dayInTimeZone } from '@jeeves/core';
+import { dayInTimeZone, timeInTimeZone } from '@jeeves/core';
 import { render } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import { App } from './App.tsx';
 import { CalendarScreen } from './CalendarScreen.tsx';
 import { deviceCalendar, eventsForReminders, readTodayCalendar, type TodayCalendar } from './calendar.ts';
+import { type Tab, TabBar } from './components.tsx';
+import { GoogleScreen } from './GoogleScreen.tsx';
 import { deviceGoogleTasks, refreshTasks } from './google.ts';
 import { RemindersScreen } from './RemindersScreen.tsx';
 import * as device from './reminders/device.ts';
 import { buildPlan, coalesce, reschedule } from './reminders/schedule.ts';
+import { SettingsScreen } from './SettingsScreen.tsx';
 import { createStorage } from './storage.ts';
 import { TasksScreen } from './TasksScreen.tsx';
 import './styles.css';
@@ -17,6 +20,7 @@ const isNative = Capacitor.isNativePlatform();
 const timeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
 /** Today in the device's own time zone. */
 const today = () => dayInTimeZone(new Date(), timeZone());
+const currentTime = () => timeInTimeZone(new Date(), timeZone());
 
 const storage = createStorage(localStorage);
 const calendar = deviceCalendar(today);
@@ -34,9 +38,16 @@ const redoReminders = coalesce(
   (e) => console.error('Could not schedule the reminders', e),
 );
 
+/** The tab each screen belongs to: the configuration ones are under Settings. */
+function tabOf(route: string): Tab {
+  if (route === '#tasks') return 'tasks';
+  return ['#settings', '#calendar', '#google', '#reminders'].includes(route) ? 'settings' : 'today';
+}
+
 function Root() {
   const [route, setRoute] = useState(location.hash);
   const [day, setDay] = useState(today);
+  const [time, setTime] = useState(currentTime);
   const [todayCalendar, setTodayCalendar] = useState<TodayCalendar | null>(null);
   const [tasks, setTasks] = useState(() => storage.tasks());
   const [error, setError] = useState<string | null>(null);
@@ -46,6 +57,7 @@ function Root() {
   async function show() {
     const currentDay = today();
     setDay(currentDay);
+    setTime(currentTime());
     setTasks(storage.tasks());
     void redoReminders();
     setTodayCalendar(await readTodayCalendar(calendar, storage.calendarSettings(), currentDay, timeZone()));
@@ -67,7 +79,18 @@ function Root() {
   );
 
   useEffect(() => {
-    const onRouteChange = () => setRoute(location.hash);
+    const onRouteChange = () => {
+      setRoute(location.hash);
+      scrollTo(0, 0);
+    };
+    // "In 25 minutes" follows the clock with the app open; the day may also turn.
+    let shownDay = today();
+    const clock = setInterval(() => {
+      setTime(currentTime());
+      if (today() === shownDay) return;
+      shownDay = today();
+      void refresh();
+    }, 15_000);
     // The calendar and the tasks change outside the app: read again when coming back to it.
     const onVisibilityChange = () => {
       if (document.visibilityState === 'visible') void refresh();
@@ -76,6 +99,7 @@ function Root() {
     document.addEventListener('visibilitychange', onVisibilityChange);
     void refresh();
     return () => {
+      clearInterval(clock);
       removeEventListener('hashchange', onRouteChange);
       document.removeEventListener('visibilitychange', onVisibilityChange);
     };
@@ -87,20 +111,46 @@ function Root() {
     void show();
   };
 
-  if (route === '#calendar') return <CalendarScreen storage={storage} calendar={calendar} onChange={onChange} />;
-  if (route === '#tasks') return <TasksScreen storage={storage} google={google} onChange={onChange} />;
-  if (route === '#reminders') {
-    return (
-      <RemindersScreen
-        storage={storage}
-        notificationPermission={notificationPermission}
-        today={day}
-        getPlan={getPlan}
-        onChange={onChange}
-      />
-    );
-  }
-  return <App day={day} calendar={todayCalendar} tasks={tasks} error={error} loading={loading} onRefresh={() => void refresh()} />;
+  const screen = () => {
+    switch (route) {
+      case '#tasks':
+        return <TasksScreen day={day} tasks={tasks} error={error} />;
+      case '#settings':
+        return <SettingsScreen storage={storage} calendar={todayCalendar} />;
+      case '#calendar':
+        return <CalendarScreen storage={storage} calendar={calendar} onChange={onChange} />;
+      case '#google':
+        return <GoogleScreen storage={storage} google={google} onChange={onChange} />;
+      case '#reminders':
+        return (
+          <RemindersScreen
+            storage={storage}
+            notificationPermission={notificationPermission}
+            today={day}
+            getPlan={getPlan}
+            onChange={onChange}
+          />
+        );
+      default:
+        return (
+          <App
+            day={day}
+            time={time}
+            calendar={todayCalendar}
+            tasks={tasks}
+            error={error}
+            loading={loading}
+            onRefresh={() => void refresh()}
+          />
+        );
+    }
+  };
+  return (
+    <>
+      {screen()}
+      <TabBar current={tabOf(route)} />
+    </>
+  );
 }
 
 const root = document.getElementById('app');
