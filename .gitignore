@@ -1,0 +1,35 @@
+# Dependencies and build
+node_modules/
+dist/
+dist-e2e/
+coverage/
+
+# Secrets (never in git)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+secrets/
+
+# App signing keys (kept in the password manager and in the CI secrets)
+*.jks
+*.keystore
+
+# Local data
+*.log
+
+# Bank statements: never in the repository
+*.ofx
+*.csv
+*.OFX
+*.CSV
+
+# Claude Code
+.claude/settings.local.json
+
+# System and editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

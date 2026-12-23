@@ -1,0 +1,176 @@
+# CI for every PR and for main.
+# Actions pinned by commit SHA; minimal permissions per job.
+
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: lint, typecheck, test, build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+
+  android:
+    name: android (APK + emulator)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+      # Also validates the checksum of gradle-wrapper.jar.
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+      - run: npm ci --no-audit --no-fund
+      - name: build web + cap sync
+        run: npm run android:sync --workspace @jeeves/app
+        env:
+          # Shown in the app's footer, to know which APK is installed.
+          JEEVES_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
+          JEEVES_PR: ${{ github.event.pull_request.number }}
+      # Fixed debug key (scripts/create-debug-key.sh): one test APK installs over the previous
+      # one. Without the secret (Dependabot, forks), Gradle generates a new key.
+      - name: fixed debug key
+        env:
+          JEEVES_DEBUG_KEYSTORE_B64: ${{ secrets.JEEVES_DEBUG_KEYSTORE_B64 }}
+        run: |
+          set -eu
+          if [ -z "$JEEVES_DEBUG_KEYSTORE_B64" ]; then
+            echo "::warning::No JEEVES_DEBUG_KEYSTORE_B64: this APK does not install over another test APK."
+            exit 0
+          fi
+          mkdir -p "$HOME/.android"
+          base64 -d <<<"$JEEVES_DEBUG_KEYSTORE_B64" > "$HOME/.android/debug.keystore"
+      - name: debug APK
+        working-directory: packages/app/android
+        run: ./gradlew assembleDebug --no-daemon
+      - name: APK manifest (only the expected permissions, no cloud backup, HTTPS only)
+        run: ./packages/app/scripts/check-apk.sh packages/app/android/app/build/outputs/apk/debug/app-debug.apk
+      # The same build as the release workflow, signed with a throwaway key.
+      - name: release APK
+        working-directory: packages/app/android
+        run: ./gradlew assembleRelease --no-daemon
+      - name: sign and check the release APK
+        run: |
+          set -eu
+          export JEEVES_KEYSTORE_PASSWORD="$(openssl rand -hex 16)"
+          keytool -genkeypair -keystore "$RUNNER_TEMP/throwaway.p12" -storetype PKCS12 \
+            -storepass:env JEEVES_KEYSTORE_PASSWORD -alias jeeves -keyalg RSA -keysize 2048 \
+            -validity 1 -dname 'CN=throwaway'
+          fingerprint="$(./packages/app/scripts/sign-apk.sh \
+            packages/app/android/app/build/outputs/apk/release/app-release-unsigned.apk \
+            "$RUNNER_TEMP/throwaway.p12" "$RUNNER_TEMP/app-release.apk")"
+          # The same comparison as release.yml, with the fingerprint as keytool sees it.
+          expected="$(keytool -list -v -keystore "$RUNNER_TEMP/throwaway.p12" -storetype PKCS12 \
+            -storepass:env JEEVES_KEYSTORE_PASSWORD -alias jeeves |
+            sed -n 's/^[[:space:]]*SHA256: //p' | tr -d ':' | tr 'A-F' 'a-f')"
+          echo "certificate: $fingerprint"
+          [ "$fingerprint" = "$expected" ] || { echo "apksigner ($fingerprint) and keytool ($expected) do not match"; exit 1; }
+          ./packages/app/scripts/check-apk.sh "$RUNNER_TEMP/app-release.apk" release
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: jeeves-debug-apk
+          path: packages/app/android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
+      - name: enable KVM for the emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: smoke test on the emulator
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: 35
+          target: default
+          arch: x86_64
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: ./packages/app/scripts/emulator-smoke-test.sh packages/app/android/app/build/outputs/apk/debug/app-debug.apk ${{ runner.temp }}/app-release.apk
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: emulator
+          path: emulator/
+          if-no-files-found: ignore
+          retention-days: 7
+
+  secrets:
+    name: gitleaks
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      # The action lists the commits of the PR, which a private repository only allows with this.
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3.0.0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  codeql:
+    name: CodeQL
+    # Code scanning is free only for public repositories: turns itself on if this one becomes public.
+    if: ${{ !github.event.repository.private }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        with:
+          languages: javascript-typescript, actions
+          queries: security-extended
+          config-file: ./.github/codeql/codeql-config.yml
+      - uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+
+  dependency-review:
+    name: dependency review
+    # Same limit as CodeQL.
+    if: ${{ github.event_name == 'pull_request' && !github.event.repository.private }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+        with:
+          fail-on-severity: high

@@ -1,0 +1,31 @@
+{
+  "name": "jeeves",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Personal assistant for Android: today's Google calendar and tasks, read-only. No server.",
+  "license": "MIT",
+  "engines": {
+    "node": ">=26"
+  },
+  "workspaces": [
+    "packages/*"
+  ],
+  "scripts": {
+    "lint": "biome check .",
+    "format": "biome format --write .",
+    "typecheck": "tsc -p tsconfig.json && npm run typecheck --workspaces",
+    "test": "vitest run",
+    "build": "npm run build --workspace @jeeves/app"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.10",
+    "@types/node": "^26.6.11",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  },
+  "overrides": {
+    "tar": "^8.0.2",
+    "css-select": "^7.0.0"
+  }
+}
