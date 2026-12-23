@@ -12,8 +12,9 @@ import android.content.Intent
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
-import io.github.rya112.jeeves.core.PlannedReminder
-import io.github.rya112.jeeves.core.planReminders
+import io.github.rya112.jeeves.core.Reminder
+import io.github.rya112.jeeves.core.ReminderTime
+import io.github.rya112.jeeves.core.reminderTimes
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
@@ -21,11 +22,17 @@ import java.time.ZoneId
 private const val CHANNEL = "reminders"
 private const val EXTRA_AT = "at"
 
-/** The reminders still to come, with what is stored. */
-fun plannedReminders(
+/**
+ * How long a reminder waits for a new read of Google. A receiver has up to a minute, but a sleeping
+ * phone only gives the network to an alarm for some seconds.
+ */
+private const val READ_LIMIT_MS = 15_000L
+
+/** The reminder times still to come, with what is stored. */
+fun upcomingReminders(
     store: Store,
     after: LocalDateTime = LocalDateTime.now(),
-): List<PlannedReminder> = planReminders(store.settings(), store.google(), after, ZoneId.systemDefault())
+): List<ReminderTime> = reminderTimes(store.settings(), store.google(), after, ZoneId.systemDefault())
 
 /**
  * Sets the alarm of the next reminder, replacing the previous one. The text is only put together
@@ -36,7 +43,7 @@ fun scheduleNextReminder(
     store: Store,
 ) {
     val alarms = context.getSystemService(AlarmManager::class.java)
-    val next = if (canNotify(context)) plannedReminders(store).firstOrNull() else null
+    val next = if (canNotify(context)) upcomingReminders(store).firstOrNull() else null
     if (next == null) {
         alarms.cancel(alarmIntent(context, null))
         return
@@ -73,12 +80,21 @@ class ReminderReceiver : BroadcastReceiver() {
         context: Context,
         intent: Intent,
     ) {
-        val store = Store(context.noBackupFilesDir)
+        val model = (context.applicationContext as JeevesApp).model
         val at = intent.getStringExtra(EXTRA_AT)?.let(LocalDateTime::parse)
-        if (at != null && at.toLocalDate() == LocalDate.now() && canNotify(context)) {
-            plannedReminders(store, after = at.minusNanos(1)).firstOrNull { it.at == at }?.let { show(context, it) }
+        if (at == null || at.toLocalDate() != LocalDate.now() || !canNotify(context)) {
+            model.scheduleReminder()
+            return
         }
-        scheduleNextReminder(context, store)
+        // Reading also sets the next alarm, before going to the network.
+        val pending = goAsync()
+        model.readWithin(READ_LIMIT_MS) { fresh ->
+            try {
+                model.remindersAt(at, fresh).forEach { show(context, it) }
+            } finally {
+                pending.finish()
+            }
+        }
     }
 }
 
@@ -88,7 +104,7 @@ fun canNotify(context: Context): Boolean = NotificationManagerCompat.from(contex
 @SuppressLint("MissingPermission") // Checked by canNotify.
 private fun show(
     context: Context,
-    reminder: PlannedReminder,
+    reminder: Reminder,
 ) {
     val channel = NotificationChannel(CHANNEL, "Resumo e check-in", NotificationManager.IMPORTANCE_DEFAULT)
     channel.description = "Resumo da manhã e check-in da noite"

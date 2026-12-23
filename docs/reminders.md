@@ -9,11 +9,13 @@ Os dois dependem do [vínculo com a conta Google](google-account.md). Sem ele, n
 
 Cada mudança nessa tela vale na hora; não há botão de salvar.
 
-## Limite importante: a última leitura
+## De onde vem o texto
 
-O texto usa a última vez que o app leu a agenda e as tarefas: ao abrir, ao voltar para ele e em **Atualizar**. Com o app fechado, ele não lê de novo. Uma tarefa concluída no Google à tarde ainda aparece no check-in da noite se o Jeeves não foi aberto depois.
+Na hora do aviso, mesmo com o app fechado, o Jeeves lê o Google de novo e só então monta o texto. Uma tarefa concluída à tarde não aparece mais no check-in da noite. O aviso pode sair alguns segundos depois do horário por causa dessa leitura.
 
-Quem não abrir o app continua recebendo os avisos por duas semanas depois da última leitura. Passado esse prazo eles param, porque o texto já não valeria.
+Se ela não terminar em 15 segundos (sem conexão, por exemplo), o aviso sai com a última leitura e diz de quando ela é: "Sem leitura nova: dados de 23/12 às 14:58."
+
+Sem nenhuma leitura por duas semanas, os avisos param, porque o texto já não valeria. Abrir o app com conexão os traz de volta.
 
 ## Permissão
 
@@ -29,4 +31,4 @@ Os avisos começam desligados. O app pede a permissão de notificação só quan
   - **Samsung:** Configurações › Bateria › Limites de uso em segundo plano: tire o Jeeves de "apps em suspensão" e "apps em suspensão profunda".
   - **Motorola e outros:** Configurações › Apps › Jeeves › Bateria › **Sem restrições**.
 
-Código: o plano é puro, em `core` (`Reminders.kt`). O alarme e a notificação ficam em `app` (`Reminders.kt`). Só o próximo aviso fica agendado; quando ele sai, o seguinte é marcado.
+Código: o plano é puro, em `core` (`Reminders.kt`). O alarme e a notificação ficam em `app` (`Reminders.kt`). Só o próximo aviso fica agendado; quando ele dispara, o seguinte é marcado antes da leitura.
