@@ -124,8 +124,7 @@ export async function eventsForReminders(
 
 /** What the Today screen shows from the calendar. */
 export type TodayCalendar =
-  | { readonly status: 'off' | 'no-permission' | 'failed' }
-  | { readonly status: 'ok'; readonly events: readonly DayEvent[] };
+  { readonly status: 'off' | 'no-permission' | 'failed' } | { readonly status: 'ok'; readonly events: readonly DayEvent[] };
 
 export async function readTodayCalendar(
   calendar: DeviceCalendar,
