@@ -52,9 +52,14 @@ enum class ReminderKind(
     EVENING("Check-in da noite"),
 }
 
-data class PlannedReminder(
+/** When a reminder may go out; what it says is only known at that time. */
+data class ReminderTime(
     val kind: ReminderKind,
     val at: LocalDateTime,
+)
+
+data class Reminder(
+    val kind: ReminderKind,
     val title: String,
     /** One line, for the collapsed notification. */
     val body: String,
@@ -68,43 +73,66 @@ const val REMINDER_DAYS = 14L
 /** Lines in the expanded summary before the "+N". */
 private const val MAX_LINES = 6
 
-/**
- * The reminders after `now`, in order, with what is known from the last read. Left out: vacation
- * days, and a check-in with nothing open. Without a read, there is nothing to remind about.
- */
-fun planReminders(
+/** The reminder times after `now`, in order, without the vacation days. Without a read, there are none. */
+fun reminderTimes(
     settings: Settings,
     google: StoredGoogle?,
     now: LocalDateTime,
     zone: ZoneId,
-): List<PlannedReminder> {
+): List<ReminderTime> {
     val reminders = settings.reminders
     val readAt = google?.readAt
     if (!reminders.enabled || readAt == null) return emptyList()
     val lastDay = readAt.atZone(zone).toLocalDate().plusDays(REMINDER_DAYS - 1)
-    val events = google.data.visibleEvents(settings.calendars)
-    val tasks = google.data.tasks
     return generateSequence(now.toLocalDate()) { it.plusDays(1) }
         .takeWhile { it <= lastDay }
         .filter { reminders.vacation?.contains(it) != true }
         .flatMap { day ->
-            // Past the last day read, does not claim there is nothing.
-            val known = google.data.eventsUntil?.let { day <= it } == true
             listOfNotNull(
-                reminders.morning?.let { morningSummary(day.atTime(it), tasks, if (known) eventsOnDay(events, day, zone) else null) },
-                reminders.evening?.let { eveningCheckIn(day.atTime(it), tasks) },
+                reminders.morning?.let { ReminderTime(ReminderKind.MORNING, day.atTime(it)) },
+                reminders.evening?.let { ReminderTime(ReminderKind.EVENING, day.atTime(it)) },
             )
         }.filter { it.at > now }
         .sortedBy { it.at }
         .toList()
 }
 
+/**
+ * What to say at that time; `null` for a check-in with nothing open. If Google could not be read
+ * just before (`fresh`), it also says how old the data is.
+ */
+fun composeReminder(
+    time: ReminderTime,
+    settings: Settings,
+    google: StoredGoogle,
+    fresh: Boolean,
+    zone: ZoneId,
+): Reminder? {
+    val day = time.at.toLocalDate()
+    val data = google.data
+    val reminder =
+        when (time.kind) {
+            ReminderKind.MORNING -> {
+                // Past the last day read, does not claim there is nothing.
+                val known = data.eventsUntil?.let { day <= it } == true
+                morningSummary(day, data.tasks, if (known) eventsOnDay(data.visibleEvents(settings.calendars), day, zone) else null)
+            }
+
+            ReminderKind.EVENING -> {
+                eveningCheckIn(day, data.tasks)
+            }
+        }
+    val readAt = google.readAt
+    if (reminder == null || fresh || readAt == null) return reminder
+    val age = "Sem leitura nova: dados de ${formatReadAt(readAt, zone)}."
+    return reminder.copy(body = "${reminder.body} $age", lines = reminder.lines + age)
+}
+
 private fun morningSummary(
-    at: LocalDateTime,
+    day: LocalDate,
     tasks: List<Task>,
     events: List<DayEvent>?,
-): PlannedReminder {
-    val day = at.toLocalDate()
+): Reminder {
     val calendar = listOfNotNull(events?.let(::calendarLine))
     val due = dueBy(tasks, day)
     val undatedCount = tasks.count { it.due == null }
@@ -112,14 +140,13 @@ private fun morningSummary(
     val title = "☀️ Bom dia · ${shortDay(day)}"
     if (due.isEmpty()) {
         val nothing = calendar + "Nenhuma tarefa vence hoje."
-        return PlannedReminder(ReminderKind.MORNING, at, title, nothing.joinToString(" "), nothing + undated)
+        return Reminder(ReminderKind.MORNING, title, nothing.joinToString(" "), nothing + undated)
     }
     val overdue = due.count { it.isOverdue(day) }
     val late = if (overdue > 0) ", ${plural(overdue, "atrasada", "atrasadas")}" else ""
     val heading = "${plural(due.size, "tarefa", "tarefas")} para hoje$late"
-    return PlannedReminder(
+    return Reminder(
         kind = ReminderKind.MORNING,
-        at = at,
         title = title,
         body = (listOf("$heading: ${due.joinToString { it.title }}") + calendar).joinToString(" "),
         lines = calendar + "$heading:" + taskLines(due, day) + undated,
@@ -127,16 +154,14 @@ private fun morningSummary(
 }
 
 private fun eveningCheckIn(
-    at: LocalDateTime,
+    day: LocalDate,
     tasks: List<Task>,
-): PlannedReminder? {
-    val day = at.toLocalDate()
+): Reminder? {
     val open = dueBy(tasks, day)
     if (open.isEmpty()) return null
     val heading = "${open.size} em aberto"
-    return PlannedReminder(
+    return Reminder(
         kind = ReminderKind.EVENING,
-        at = at,
         title = "🌙 Check-in da noite",
         body = "$heading: ${open.joinToString { it.title }}",
         lines = listOf("$heading:") + taskLines(open, day),

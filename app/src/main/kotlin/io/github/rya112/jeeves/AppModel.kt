@@ -9,18 +9,23 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import io.github.rya112.jeeves.core.FailureReason
 import io.github.rya112.jeeves.core.GoogleError
-import io.github.rya112.jeeves.core.PlannedReminder
+import io.github.rya112.jeeves.core.Reminder
 import io.github.rya112.jeeves.core.ReminderSettings
+import io.github.rya112.jeeves.core.ReminderTime
 import io.github.rya112.jeeves.core.Settings
 import io.github.rya112.jeeves.core.StoredGoogle
+import io.github.rya112.jeeves.core.composeReminder
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.IOException
 import java.time.Instant
 import java.time.LocalDateTime
+import java.time.ZoneId
 import java.time.temporal.ChronoUnit
 
 /** What the screens show and what they can do. Lives as long as the app; used on the main thread. */
@@ -62,6 +67,7 @@ class AppModel(
         private set
 
     private var readAgain = false
+    private var reading: Job? = null
     private var googleScreen: CompletableDeferred<ActivityResult>? = null
 
     private fun currentMinute(): LocalDateTime = LocalDateTime.now().truncatedTo(ChronoUnit.MINUTES)
@@ -76,22 +82,23 @@ class AppModel(
     /** Shows what is stored and reads from Google. One read at a time; requests in between become one more. */
     fun refresh() {
         now = currentMinute()
-        scheduleNextReminder(context, store)
+        scheduleReminder()
         if (loading) {
             readAgain = true
             return
         }
         loading = true
-        scope.launch {
-            try {
-                do {
-                    readAgain = false
-                    read()
-                } while (readAgain)
-            } finally {
-                loading = false
+        reading =
+            scope.launch {
+                try {
+                    do {
+                        readAgain = false
+                        read()
+                    } while (readAgain)
+                } finally {
+                    loading = false
+                }
             }
-        }
     }
 
     /** On failure, the previous copy stays. */
@@ -115,7 +122,7 @@ class AppModel(
     private fun keep(stored: StoredGoogle) {
         google = stored
         write { store.save(stored) }
-        scheduleNextReminder(context, store)
+        scheduleReminder()
     }
 
     /** With the phone's storage full, the app keeps working with what is in memory. */
@@ -187,9 +194,38 @@ class AppModel(
     private fun change(changed: Settings) {
         write { store.save(changed) }
         settings = changed
-        scheduleNextReminder(context, store)
+        scheduleReminder()
     }
 
+    fun scheduleReminder() = scheduleNextReminder(context, store)
+
     /** `null` if there is none ahead. */
-    fun nextReminder(): PlannedReminder? = plannedReminders(store).firstOrNull()
+    fun nextReminder(): ReminderTime? = upcomingReminders(store).firstOrNull()
+
+    /**
+     * Reads from Google for a reminder, with the app closed or open, and tells whether it worked in
+     * time. A read that takes longer goes on, and is kept if Android lets it finish.
+     */
+    fun readWithin(
+        limitMs: Long,
+        done: (fresh: Boolean) -> Unit,
+    ) {
+        refresh()
+        val current = reading
+        scope.launch {
+            val finished = withTimeoutOrNull(limitMs) { current?.join() } != null
+            done(finished && readError == null)
+        }
+    }
+
+    /** What to say at that time, with what is stored now: it may have changed while reading. */
+    fun remindersAt(
+        at: LocalDateTime,
+        fresh: Boolean,
+    ): List<Reminder> {
+        val stored = google ?: return emptyList()
+        return upcomingReminders(store, after = at.minusNanos(1))
+            .takeWhile { it.at == at }
+            .mapNotNull { composeReminder(it, settings, stored, fresh, ZoneId.systemDefault()) }
+    }
 }
