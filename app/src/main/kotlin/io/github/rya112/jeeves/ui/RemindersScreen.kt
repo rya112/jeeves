@@ -23,8 +23,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import io.github.rya112.jeeves.AppModel
 import io.github.rya112.jeeves.canNotify
-import io.github.rya112.jeeves.core.PlannedReminder
 import io.github.rya112.jeeves.core.ReminderSettings
+import io.github.rya112.jeeves.core.ReminderTime
 import io.github.rya112.jeeves.core.Vacation
 import io.github.rya112.jeeves.core.clock
 import io.github.rya112.jeeves.core.shortDay
@@ -44,8 +44,8 @@ fun RemindersScreen(
     BackToSettings(go)
     Title("Avisos")
     Text(
-        "De manhã, o Jeeves avisa os compromissos e as tarefas do dia. À noite, o que ficou em aberto. O texto vale para a última vez " +
-            "que o app leu a agenda e as tarefas: abra o app para atualizar.",
+        "De manhã, o Jeeves avisa os compromissos e as tarefas do dia. À noite, o que ficou em aberto. Antes de avisar, ele " +
+            "lê o Google de novo; sem conexão, usa a última leitura e diz de quando ela é.",
     )
     OnOff(model)
     ReminderForm(model)
@@ -101,7 +101,7 @@ private fun OnOff(model: AppModel) {
 }
 
 private fun describe(
-    reminder: PlannedReminder,
+    reminder: ReminderTime,
     today: LocalDate,
 ): String {
     val day = reminder.at.toLocalDate()

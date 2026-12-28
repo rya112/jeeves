@@ -32,7 +32,7 @@ O código se divide em dois módulos:
 | Dado | Para onde | Quando |
 |---|---|---|
 | Nada | — | Até vincular o Google |
-| O pedido de leitura da agenda e das tarefas, com o token da conta | Google (`www.googleapis.com` e `tasks.googleapis.com`) | Com o Google vinculado: ao abrir, ao voltar para o app e em **Atualizar** |
+| O pedido de leitura da agenda e das tarefas, com o token da conta | Google (`www.googleapis.com` e `tasks.googleapis.com`) | Com o Google vinculado: ao abrir, ao voltar para o app, em **Atualizar** e na hora de cada aviso |
 | O token a cancelar | Google (`oauth2.googleapis.com`) | Ao desvincular |
 
 Não há servidor do Jeeves, analytics nem telemetria. O login usa a biblioteca oficial do Google (`play-services-auth`), que conversa com o Google Play Services do celular.
@@ -48,7 +48,7 @@ Como os dados são protegidos no celular e no caminho está em [segurança](secu
 
 ## Limites conhecidos
 
-- Os avisos usam a última leitura: o que mudar no Google depois só entra quando o app abrir ([avisos](reminders.md)).
+- Sem conexão na hora do aviso, ele sai com a última leitura e diz de quando ela é ([avisos](reminders.md)).
 - Não funciona em celular sem os serviços do Google.
 - A agenda mostra só os calendários da conta Google vinculada ([agenda](calendar.md#limites)).
 - Só Android. Uma versão para iPhone seria outro app.

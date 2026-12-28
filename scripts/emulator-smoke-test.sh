@@ -169,13 +169,15 @@ for _ in $(seq 1 100); do
   sleep 2
 done
 $delivered || fail "The $summary_time summary did not arrive with the event."
+# Google cannot be read here: the reminder still goes out, and says that the data is old.
+grep -q 'Sem leitura nova: dados de' <<<"$notifications" || fail "The summary did not say that the data is old."
 adb shell cmd statusbar expand-notifications
 sleep 2
 picture 8-notification
 adb shell cmd statusbar collapse
 alarms() { adb shell dumpsys alarm | grep -c "$package/.ReminderReceiver" || true; }
 [ "$(alarms)" -gt 0 ] || fail "The next reminder was not scheduled."
-echo "The $summary_time summary arrived with the event, and the next one is scheduled."
+echo "The $summary_time summary tried to read Google, arrived with the stored event, and the next one is scheduled."
 
 adb reboot
 adb wait-for-device
