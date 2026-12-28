@@ -171,11 +171,10 @@ app_sh 'rm no_backup/finances.json'
 tap 'text="Tentar de novo"' && wait_for 'Nenhum lançamento neste mês' || fail "Trying again did not read the file again."
 echo "Finances: adds, changes and deletes without Google, and leaves a damaged file alone."
 
-# What a read of Google would have stored, with an event starting now, and the summary in 2 minutes.
+# What a read of Google would have stored, with an event starting now.
 adb shell am force-stop "$package"
 adb shell appops set "$package" SCHEDULE_EXACT_ALARM allow
 now=$(adb shell date +%s | tr -d '\r')
-summary_time=$(adb shell date -d "@$((now + 130))" +%H:%M | tr -d '\r')
 today=$(adb shell date +%Y-%m-%d | tr -d '\r')
 python3 - "$now" "$today" <<'PY' | app_write no_backup/google.json
 import datetime, json, sys
@@ -188,7 +187,6 @@ print(json.dumps({
     "tasks": [{"id": "1", "title": "LateTask", "due": day(-1)}, {"id": "2", "title": "TaskToday", "due": day(0)},
               {"id": "3", "title": "TaskLater", "due": day(5)}, {"id": "4", "title": "TaskUndated", "due": None}]}))
 PY
-echo "{\"reminders\":{\"enabled\":true,\"morning\":\"$summary_time\",\"evening\":null}}" | app_write no_backup/settings.json
 open_app
 wait_for '^EmulatorEvent$' || fail "The stored event did not show up on the Today screen."
 wait_for 'Mostrando a leitura de' || fail "The failed read did not say that the stored one is showing."
@@ -207,7 +205,14 @@ app_sh 'cat no_backup/settings.json' | grep -q '"smoke":false' || fail "Turning 
 tap 'text="Smoke"' && sleep 1
 echo "The last read is on every screen, without access to the device's calendar."
 
-# The summary, with the app closed (but not force-stopped, which undoes the alarms).
+# The summary, 30 to 90 seconds from now. Only set here: the screens above take long enough for it to
+# go off while the calendar is turned off, or to be scheduled again for the next day.
+adb shell am force-stop "$package"
+summary_time=$(adb shell 'date -d "@$(($(date +%s) + 90))" +%H:%M' | tr -d '\r')
+echo "{\"reminders\":{\"enabled\":true,\"morning\":\"$summary_time\",\"evening\":null}}" | app_write no_backup/settings.json
+open_app
+wait_for '^EmulatorEvent$' || fail "The stored event did not show up before the summary."
+# With the app closed (but not force-stopped again, which undoes the alarms).
 adb shell input keyevent HOME
 delivered=false
 for _ in $(seq 1 100); do
