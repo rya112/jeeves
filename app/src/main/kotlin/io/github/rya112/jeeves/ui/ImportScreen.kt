@@ -24,7 +24,10 @@ import io.github.rya112.jeeves.core.EntryKind
 import io.github.rya112.jeeves.core.LineStatus
 import io.github.rya112.jeeves.core.PreviewLine
 import io.github.rya112.jeeves.core.Statement
+import io.github.rya112.jeeves.core.categoryLabel
 import io.github.rya112.jeeves.core.dateLabel
+import io.github.rya112.jeeves.core.fullDate
+import io.github.rya112.jeeves.core.paymentOf
 import io.github.rya112.jeeves.core.previewOf
 import java.time.LocalDate
 
@@ -37,7 +40,7 @@ fun rememberStatementPicker(model: AppModel): () -> Unit {
     val choose = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument(), model.imports::choose)
     return {
         model.lock.pickerOpened()
-        // Few apps know what kind of file an OFX is.
+        // Few apps know what kind of file an OFX or a CSV is.
         choose.launch(arrayOf("*/*"))
     }
 }
@@ -56,20 +59,20 @@ fun ImportScreen(
         imports.cancel()
         close()
     }
-    Title("Importar extrato")
+    Title("Importar")
     done?.let { Text(it, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = Type.strong) }
     imports.problem?.let { Problem(it.message) }
     if (failed) model.financeProblem?.let { Problem(it.message) }
 
     val statement = imports.statement
     if (imports.reading) {
-        Text("Lendo o extrato…", Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+        Text("Lendo o arquivo…", Modifier.semantics { liveRegion = LiveRegionMode.Polite })
     } else if (statement == null) {
         Card {
             Text(
-                "Exporte o extrato da conta em OFX, no site do seu banco, e escolha o arquivo aqui. Nada é gravado antes de você conferir.",
+                "Escolha o extrato da conta em OFX ou a fatura do cartão C6 em CSV. Nada é gravado antes de você conferir.",
             )
-            Hint("O Jeeves não pede a senha do banco, não envia o arquivo e não guarda o número da conta.")
+            Hint("O Jeeves não pede a senha do banco, não envia o arquivo e não guarda o número da conta nem os dados do cartão.")
             PrimaryButton("Escolher arquivo") {
                 done = null
                 choose()
@@ -126,12 +129,16 @@ private fun Preview(
     if (statement.unreadable >
         0
     ) {
-        Problem("Movimentos que não puderam ser lidos: ${statement.unreadable}. Confira no extrato e lance à mão.")
+        Problem("Movimentos que não puderam ser lidos: ${statement.unreadable}. Confira no banco e lance à mão.")
     }
     if (rows.isEmpty()) {
-        Text("Nada novo neste extrato.", style = Type.strong)
+        Text("Nada novo neste arquivo.", style = Type.strong)
         SecondaryButton("Fechar", Modifier.fillMaxWidth()) { onDone(0, true) }
         return
+    }
+    remember(statement, model.finances) { paymentOf(statement, model.finances) }?.let {
+        val entry = "“${it.description ?: it.categoryLabel}”, de ${fullDate(it.day)},"
+        Problem("$entry já está no app e pode ser o pagamento desta fatura. Se for, apague-o para não contar duas vezes.")
     }
     Card {
         Total("Gastos marcados", chosen.sum(EntryKind.EXPENSE), hidden)

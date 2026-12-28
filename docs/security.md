@@ -40,11 +40,12 @@ O que isso **não** cobre:
 - Uma foto da tela tirada com outro aparelho.
 - A tela Hoje e os avisos ficam fora do bloqueio. Eles dizem quantas contas vencem ou estão atrasadas, nunca nomes nem valores.
 
-## O extrato importado
+## O extrato e a fatura importados
 
 - O app só alcança o arquivo que a pessoa escolhe no seletor do Android. Ele é lido na memória, não é copiado nem enviado.
 - O arquivo pode conter qualquer coisa: o leitor limita o tamanho e a quantidade de movimentos e recusa o que não entende.
 - **O número da conta não é guardado** nem vai para log. Se aparecer na descrição de um movimento, é retirado. Para reconhecer repetidos, fica só um código que não permite descobri-lo.
+- **Da fatura, o nome e o final do cartão nem são lidos.**
 - As descrições do banco são guardadas como vieram, e podem trazer nomes de outras pessoas.
 - O arquivo original continua onde foi salvo, sem cifra. Apague-o depois de importar.
 
