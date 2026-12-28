@@ -6,6 +6,7 @@ O que o Jeeves protege, como, e o que fica de fora. Para avisar sobre uma falha,
 
 - **O acesso à conta Google** (o token). O mais importante, e limitado: as três permissões são só de leitura.
 - **A última leitura**: títulos e horários dos eventos, títulos e datas das tarefas e nomes dos calendários.
+- **Os dados de finanças** (em construção): valores, datas, categorias e descrições. Não podem ser relidos de outro lugar, então perdê-los também é um risco ([como são guardados](architecture.md#dados-próprios)).
 - **O próprio app**: que o APK instalado seja o que saiu deste código.
 
 ## O acesso ao Google
@@ -18,7 +19,7 @@ O que o Jeeves protege, como, e o que fica de fora. Para avisar sobre uma falha,
 
 ## Os dados no celular
 
-- Ficam em dois arquivos na área privada do app, que outros apps não leem, e fora do backup do Android e da cópia para um celular novo.
+- Ficam em três arquivos na área privada do app, que outros apps não leem, e fora do backup do Android e da cópia para um celular novo.
 - O Android guarda esses arquivos cifrados até o primeiro desbloqueio depois de ligar o celular. O app não acrescenta outra camada de cifra: a chave ficaria no mesmo aparelho e não protegeria de quem já tem o celular desbloqueado ou acesso de root.
 - O APK de teste e o publicado **não são depuráveis**: um computador ligado por USB não abre os arquivos do app. Só a versão usada no emulador do CI é.
 - O texto dos avisos é montado na hora de avisar; não fica guardado no sistema antes disso.

@@ -1,20 +1,24 @@
 package io.github.rya112.jeeves
 
 import android.util.AtomicFile
+import io.github.rya112.jeeves.core.FinanceStore
 import io.github.rya112.jeeves.core.Settings
 import io.github.rya112.jeeves.core.StoredGoogle
 import java.io.File
 import java.io.IOException
 
 /**
- * What stays on the device, in the app's private area and outside any backup: the settings and
- * the last read of Google. Android keeps these files encrypted until the phone is unlocked.
+ * What stays on the device, in the app's private area and outside any backup: the settings, the
+ * last read of Google and the money records. Android keeps these files encrypted until the phone is unlocked.
  */
 class Store(
     folder: File,
 ) {
     private val settingsFile = AtomicFile(File(folder, "settings.json"))
     private val googleFile = AtomicFile(File(folder, "google.json"))
+
+    /** Apart from the others: it cannot be rebuilt, so its failures are never ignored. */
+    val finances = FinanceStore(File(folder, "finances.json"))
 
     fun settings(): Settings = read(settingsFile)?.let(Settings::fromJson) ?: Settings()
 
