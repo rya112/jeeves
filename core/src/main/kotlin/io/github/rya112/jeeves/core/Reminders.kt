@@ -67,25 +67,39 @@ data class Reminder(
     val lines: List<String>,
 )
 
-/** For how many days after the last read the reminders go on: later, the text would be too old. */
+/** For how many days after the last read the reminders tell of Google: later, the text would be too old. */
 const val REMINDER_DAYS = 14L
+
+/** How far ahead to look for a bill to remind of. */
+private const val BILL_DAYS = 100L
 
 /** Lines in the expanded summary before the "+N". */
 private const val MAX_LINES = 6
 
-/** The reminder times after `now`, in order, without the vacation days. Without a read, there are none. */
+/** The last day whose reminders may tell what was read from Google; `null` without a read. */
+private fun StoredGoogle.lastDay(zone: ZoneId): LocalDate? = readAt?.atZone(zone)?.toLocalDate()?.plusDays(REMINDER_DAYS - 1)
+
+/**
+ * The reminder times after `now`, in order, without the vacation days: all of them while the last read
+ * of Google is recent, and besides that only on days with a bill to pay.
+ */
 fun reminderTimes(
     settings: Settings,
     google: StoredGoogle?,
+    finances: Finances,
     now: LocalDateTime,
     zone: ZoneId,
 ): List<ReminderTime> {
     val reminders = settings.reminders
-    val readAt = google?.readAt
-    if (!reminders.enabled || readAt == null) return emptyList()
-    val lastDay = readAt.atZone(zone).toLocalDate().plusDays(REMINDER_DAYS - 1)
+    if (!reminders.enabled) return emptyList()
+    val googleUntil = google?.lastDay(zone)
+    val billsUntil = now.toLocalDate().plusDays(BILL_DAYS)
+    // A bill stays open from its due day on.
+    val firstBill = openDueDays(finances, billsUntil).minOrNull()
+    val lastDay = listOfNotNull(googleUntil, firstBill?.let { billsUntil }).maxOrNull() ?: return emptyList()
     return generateSequence(now.toLocalDate()) { it.plusDays(1) }
         .takeWhile { it <= lastDay }
+        .filter { day -> (googleUntil != null && day <= googleUntil) || (firstBill != null && day >= firstBill) }
         .filter { reminders.vacation?.contains(it) != true }
         .flatMap { day ->
             listOfNotNull(
@@ -98,28 +112,34 @@ fun reminderTimes(
 }
 
 /**
- * What to say at that time; `null` for a check-in with nothing open. If Google could not be read
- * just before (`fresh`), it also says how old the data is.
+ * What to say at that time; `null` if there is nothing to say. If Google could not be read just
+ * before (`fresh`), it also says how old the data is. Of the bills, only how many there are.
  */
 fun composeReminder(
     time: ReminderTime,
     settings: Settings,
-    google: StoredGoogle,
+    google: StoredGoogle?,
+    finances: Finances,
     fresh: Boolean,
     zone: ZoneId,
 ): Reminder? {
     val day = time.at.toLocalDate()
+    val bills = openBills(finances, day).text?.let { "💰 $it." }
+    val lastDay = google?.lastDay(zone)
+    if (google == null || lastDay == null || day > lastDay) {
+        return bills?.let { Reminder(time.kind, titleOf(time.kind, day), it, listOf(it)) }
+    }
     val data = google.data
     val reminder =
         when (time.kind) {
             ReminderKind.MORNING -> {
                 // Past the last day read, does not claim there is nothing.
                 val known = data.eventsUntil?.let { day <= it } == true
-                morningSummary(day, data.tasks, if (known) eventsOnDay(data.visibleEvents(settings.calendars), day, zone) else null)
+                morningSummary(day, bills, data.tasks, if (known) eventsOnDay(data.visibleEvents(settings.calendars), day, zone) else null)
             }
 
             ReminderKind.EVENING -> {
-                eveningCheckIn(day, data.tasks)
+                eveningCheckIn(day, bills, data.tasks)
             }
         }
     val readAt = google.readAt
@@ -128,8 +148,18 @@ fun composeReminder(
     return reminder.copy(body = "${reminder.body} $age", lines = reminder.lines + age)
 }
 
+private fun titleOf(
+    kind: ReminderKind,
+    day: LocalDate,
+): String =
+    when (kind) {
+        ReminderKind.MORNING -> "☀️ Bom dia · ${shortDay(day)}"
+        ReminderKind.EVENING -> "🌙 Check-in da noite"
+    }
+
 private fun morningSummary(
     day: LocalDate,
+    bills: String?,
     tasks: List<Task>,
     events: List<DayEvent>?,
 ): Reminder {
@@ -137,9 +167,9 @@ private fun morningSummary(
     val due = dueBy(tasks, day)
     val undatedCount = tasks.count { it.due == null }
     val undated = if (undatedCount > 0) listOf("Sem data: $undatedCount") else emptyList()
-    val title = "☀️ Bom dia · ${shortDay(day)}"
+    val title = titleOf(ReminderKind.MORNING, day)
     if (due.isEmpty()) {
-        val nothing = calendar + "Nenhuma tarefa vence hoje."
+        val nothing = listOfNotNull(bills) + calendar + "Nenhuma tarefa vence hoje."
         return Reminder(ReminderKind.MORNING, title, nothing.joinToString(" "), nothing + undated)
     }
     val overdue = due.count { it.isOverdue(day) }
@@ -148,23 +178,25 @@ private fun morningSummary(
     return Reminder(
         kind = ReminderKind.MORNING,
         title = title,
-        body = (listOf("$heading: ${due.joinToString { it.title }}") + calendar).joinToString(" "),
-        lines = calendar + "$heading:" + taskLines(due, day) + undated,
+        body = (listOfNotNull(bills, "$heading: ${due.joinToString { it.title }}") + calendar).joinToString(" "),
+        lines = listOfNotNull(bills) + calendar + "$heading:" + taskLines(due, day) + undated,
     )
 }
 
 private fun eveningCheckIn(
     day: LocalDate,
+    bills: String?,
     tasks: List<Task>,
 ): Reminder? {
     val open = dueBy(tasks, day)
-    if (open.isEmpty()) return null
+    val title = titleOf(ReminderKind.EVENING, day)
+    if (open.isEmpty()) return bills?.let { Reminder(ReminderKind.EVENING, title, it, listOf(it)) }
     val heading = "${open.size} em aberto"
     return Reminder(
         kind = ReminderKind.EVENING,
-        title = "🌙 Check-in da noite",
-        body = "$heading: ${open.joinToString { it.title }}",
-        lines = listOf("$heading:") + taskLines(open, day),
+        title = title,
+        body = listOfNotNull(bills, "$heading: ${open.joinToString { it.title }}").joinToString(" "),
+        lines = listOfNotNull(bills, "$heading:") + taskLines(open, day),
     )
 }
 
@@ -190,7 +222,7 @@ private fun calendarLine(events: List<DayEvent>): String {
     return "📅 ${events.take(MAX_LINES).joinToString { describeEvent(it) }}${if (rest > 0) " +$rest" else ""}"
 }
 
-private fun plural(
+internal fun plural(
     n: Int,
     one: String,
     many: String,

@@ -22,6 +22,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
@@ -37,6 +38,7 @@ import androidx.compose.ui.unit.em
 import io.github.rya112.jeeves.AppModel
 import io.github.rya112.jeeves.R
 import io.github.rya112.jeeves.core.DayEvent
+import io.github.rya112.jeeves.core.OpenBills
 import io.github.rya112.jeeves.core.clock
 import io.github.rya112.jeeves.core.daySummary
 import io.github.rya112.jeeves.core.eventsOnDay
@@ -44,9 +46,11 @@ import io.github.rya112.jeeves.core.formatReadAt
 import io.github.rya112.jeeves.core.greeting
 import io.github.rya112.jeeves.core.groupTasksByDate
 import io.github.rya112.jeeves.core.longDay
+import io.github.rya112.jeeves.core.openBills
 import io.github.rya112.jeeves.core.splitDay
 import io.github.rya112.jeeves.core.timeUntil
 import java.time.LocalTime
+import java.time.YearMonth
 import java.time.ZoneId
 
 /** Google not linked yet: what the app is, and the one thing to do. */
@@ -95,20 +99,24 @@ private fun Banner() =
 @Composable
 private fun Lead(text: String) = Text(text, color = MaterialTheme.colorScheme.onSurfaceVariant, style = Type.lead)
 
-/** The day's calendar and tasks, read-only. */
+/** The day's calendar and tasks, read-only, and how many bills there are to pay. */
 @Composable
 fun TodayScreen(
     model: AppModel,
+    link: () -> Unit,
     go: (Screen) -> Unit,
+    showBills: (YearMonth) -> Unit,
 ) {
-    val google = model.google ?: return
+    val google = model.google
     val today = model.now.toLocalDate()
     val time = model.now.toLocalTime()
     val zone = ZoneId.systemDefault()
-    val readAt = google.readAt
-    val covered = google.data.eventsUntil?.let { today <= it } == true
-    val events = if (covered) eventsOnDay(google.data.visibleEvents(model.settings.calendars), today, zone) else null
-    val tasks = groupTasksByDate(google.data.tasks, today)
+    val readAt = google?.readAt
+    val covered = google?.data?.eventsUntil?.let { today <= it } == true
+    val events = if (google != null && covered) eventsOnDay(google.data.visibleEvents(model.settings.calendars), today, zone) else null
+    val tasks = groupTasksByDate(google?.data?.tasks.orEmpty(), today)
+    val due = tasks.overdue + tasks.today
+    val bills = remember(model.finances, today) { openBills(model.finances, today) }
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -118,12 +126,12 @@ fun TodayScreen(
                 Modifier.size(40.dp).rounded(Brand, 12).padding(3.dp),
             )
             Text(longDay(today), Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant)
-            RefreshButton(model.loading, model::refresh)
+            if (google != null) RefreshButton(model.loading, model::refresh)
         }
         Title(greeting(time))
-        // Only sums up the day once it was read: "nothing today" must be true.
-        if (readAt != null && events != null) {
-            Lead(daySummary(events.size, tasks.overdue.size + tasks.today.size, tasks.overdue.size))
+        // Only sums up the day once it was read: "nothing today" must be true, also with the bills below.
+        if (readAt != null && events != null && (events.isNotEmpty() || due.isNotEmpty() || bills.text == null)) {
+            Lead(daySummary(events.size, due.size, tasks.overdue.size))
         }
     }
     model.readError?.let { error ->
@@ -134,9 +142,9 @@ fun TodayScreen(
             LinkText("Ver conta Google") { go(Screen.GOOGLE) }
         }
     }
+    if (bills.text != null || google == null) Bills(bills, showBills)
     if (events != null) Agenda(events, time)
     if (readAt != null) {
-        val due = tasks.overdue + tasks.today
         val more = tasks.upcoming.size + tasks.undated.size
         Section("Tarefas") {
             if (due.isEmpty()) Hint("Nenhuma tarefa vence hoje.") else TaskList(due, today)
@@ -144,6 +152,27 @@ fun TodayScreen(
                 LinkText(if (more == 1) "Ver mais 1 tarefa" else "Ver mais $more tarefas", Modifier.fillMaxWidth()) { go(Screen.TASKS) }
             }
         }
+    }
+    if (google == null) {
+        Card {
+            Text("Vincule o Google para ver também a agenda e as tarefas. O Jeeves só lê, nunca muda nada lá.")
+            LinkGoogle("Vincular Google", model.linking, model.linkError, link)
+        }
+    }
+}
+
+/** Without names or amounts: this screen is outside the lock of Finances. */
+@Composable
+private fun Bills(
+    bills: OpenBills,
+    show: (YearMonth) -> Unit,
+) = Section("Contas") {
+    val since = bills.since
+    if (since == null) {
+        Hint("Nenhuma conta vence hoje.")
+    } else {
+        Text("${bills.text}.")
+        LinkText("Ver em Finanças", Modifier.fillMaxWidth()) { show(since) }
     }
 }
 

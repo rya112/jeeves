@@ -42,9 +42,10 @@ fun RemindersScreen(
     BackToSettings(go)
     Title("Avisos")
     Text(
-        "De manhã, o Jeeves avisa os compromissos e as tarefas do dia. À noite, o que ficou em aberto. Antes de avisar, ele " +
-            "lê o Google de novo; sem conexão, usa a última leitura e diz de quando ela é.",
+        "De manhã, o Jeeves avisa os compromissos, as tarefas e as contas do dia. À noite, o que ficou em aberto. Antes de " +
+            "avisar, ele lê o Google de novo; sem conexão, usa a última leitura e diz de quando ela é.",
     )
+    Hint("Das contas fixas, o aviso só diz quantas são, sem nomes nem valores.")
     OnOff(model)
     ReminderForm(model)
     Collapsible("Os avisos não chegam?") {
@@ -70,12 +71,12 @@ private fun OnOff(model: AppModel) {
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { turnOnIfAllowed() }
     if (reminders.enabled) {
         // Also redone when the last read or the clock changes.
-        val next = remember(model.settings, model.google, model.now) { model.nextReminder() }
+        val next = remember(model.settings, model.google, model.finances, model.now) { model.nextReminder() }
         Card {
             Text("Avisos ligados.", style = Type.strong)
             Text(
                 next?.let { "Próximo: ${describe(it, model.now.toLocalDate())}." }
-                    ?: "Nenhum aviso nos próximos dias: vincule a conta Google.",
+                    ?: "Nenhum aviso nos próximos dias: vincule a conta Google ou cadastre contas fixas em Finanças.",
             )
             SecondaryButton("Desligar avisos", Modifier.fillMaxWidth()) { model.changeReminders(reminders.copy(enabled = false)) }
         }

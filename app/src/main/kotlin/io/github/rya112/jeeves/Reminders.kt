@@ -12,8 +12,10 @@ import android.content.Intent
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
+import io.github.rya112.jeeves.core.Finances
 import io.github.rya112.jeeves.core.Reminder
 import io.github.rya112.jeeves.core.ReminderTime
+import io.github.rya112.jeeves.core.StoredFinances
 import io.github.rya112.jeeves.core.reminderTimes
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -32,7 +34,10 @@ private const val READ_LIMIT_MS = 15_000L
 fun upcomingReminders(
     store: Store,
     after: LocalDateTime = LocalDateTime.now(),
-): List<ReminderTime> = reminderTimes(store.settings(), store.google(), after, ZoneId.systemDefault())
+): List<ReminderTime> {
+    val finances = (store.finances.load() as? StoredFinances.Loaded)?.finances ?: Finances()
+    return reminderTimes(store.settings(), store.google(), finances, after, ZoneId.systemDefault())
+}
 
 /**
  * Sets the alarm of the next reminder, replacing the previous one. The text is only put together

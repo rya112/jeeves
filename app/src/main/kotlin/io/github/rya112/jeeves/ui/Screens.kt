@@ -129,7 +129,8 @@ fun JeevesScreens(
         val parent = if (screen == Screen.RECURRING_ITEM) Screen.RECURRING else tabOf(screen).screen
         go(if (screen == parent) Screen.TODAY else parent)
     }
-    val welcome = screen == Screen.TODAY && model.google == null
+    // Whoever only uses the bills also has a day to see.
+    val welcome = screen == Screen.TODAY && model.google == null && model.finances.recurring.none { it.kind == EntryKind.EXPENSE }
     StatusBarOver(dark = welcome)
 
     val typing = WindowInsets.ime.getBottom(LocalDensity.current) > 0
@@ -154,7 +155,16 @@ fun JeevesScreens(
                 }
                 when (screen) {
                     Screen.TODAY -> {
-                        if (welcome) WelcomeScreen(model, link) else Page { TodayScreen(model, go) }
+                        if (welcome) {
+                            WelcomeScreen(model, link)
+                        } else {
+                            Page {
+                                TodayScreen(model, link, go) { since ->
+                                    month = since
+                                    go(Screen.FINANCES)
+                                }
+                            }
+                        }
                     }
 
                     Screen.TASKS -> {
