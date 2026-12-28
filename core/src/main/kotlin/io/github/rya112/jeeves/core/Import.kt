@@ -1,0 +1,191 @@
+package io.github.rya112.jeeves.core
+
+import java.time.LocalDate
+import java.time.YearMonth
+import kotlin.math.abs
+
+/** How many days apart a movement and what was entered by hand may be and still be the same. */
+private const val NEAR_DAYS = 3L
+
+/** The same for a bill, which is often paid some days before or after it is due. */
+private const val NEAR_BILL_DAYS = 5L
+
+/** What one import did, to undo it and to know what was already decided. */
+data class StatementImport(
+    val day: LocalDate,
+    /** The ids of the entries it made. */
+    val added: List<String>,
+    /** The ids of the movements the person left out. */
+    val skipped: List<String>,
+)
+
+enum class LineStatus {
+    NEW,
+
+    /** May be something that is already there. */
+    SIMILAR,
+
+    /** Moves money without spending or earning it. */
+    TRANSFER,
+
+    /** Left out, or deleted, after an earlier import. */
+    LEFT_OUT,
+
+    /** Already an entry. */
+    STORED,
+}
+
+/** A movement of the statement before it is imported. */
+data class PreviewLine(
+    val line: StatementLine,
+    val status: LineStatus,
+    val category: String,
+    /** What to know before deciding. */
+    val note: String?,
+) {
+    /** Whether it is imported if the person does not say otherwise. */
+    val chosen: Boolean
+        get() = status == LineStatus.NEW
+
+    val categoryLabel: String
+        get() = labelOf(category, line.kind)
+}
+
+/** Compares the statement with what is stored. Changes nothing. */
+fun previewOf(
+    statement: Statement,
+    finances: Finances,
+): List<PreviewLine> {
+    val stored = finances.entries.mapTo(HashSet()) { it.id }
+    val decided = finances.imports.flatMapTo(HashSet()) { it.added + it.skipped }
+    val inFile = statement.lines.mapTo(HashSet()) { it.id }
+    // Each entry can be the same as only one movement.
+    val others =
+        finances.entries
+            .filter { it.id !in inFile }
+            .groupBy { it.kind to it.cents }
+            .mapValues { it.value.toMutableList() }
+    val openItems = openItems(finances, statement.lines)
+    val categories =
+        finances.entries.filter { it.description != null }.associate {
+            (it.kind to comparable(it.description.orEmpty())) to
+                it.category
+        }
+
+    return statement.lines.sortedByDescending { it.day }.map { line ->
+        val text = comparable(line.description)
+        val category = categories[line.kind to text] ?: usualCategory(line.kind, text)
+        if (line.id in stored) return@map PreviewLine(line, LineStatus.STORED, category, null)
+        if (line.id in decided) return@map PreviewLine(line, LineStatus.LEFT_OUT, category, "Você deixou de fora ou apagou antes.")
+
+        val same = others[line.kind to line.cents].takeNearest(line.day, { it.day }, ::daysToCompare)
+        val item = if (same == null) openItems[line.kind to line.cents].takeNearest(line.day, { it.due }, { NEAR_BILL_DAYS }) else null
+        when {
+            same != null -> {
+                val name = same.description ?: same.categoryLabel
+                PreviewLine(line, LineStatus.SIMILAR, category, "Pode ser “$name”, de ${fullDate(same.day)}, que já está no app.")
+            }
+
+            item != null -> {
+                val name = item.recurring.name
+                val note = "Pode ser “$name”, que ainda está em aberto. Se for, marque na aba Finanças em vez de importar."
+                PreviewLine(line, LineStatus.SIMILAR, category, note)
+            }
+
+            isTransfer(line, text) -> {
+                val note = "Parece dinheiro que só mudou de lugar, e não gasto nem receita."
+                PreviewLine(line, LineStatus.TRANSFER, category, note)
+            }
+
+            else -> {
+                val card = line.kind == EntryKind.EXPENSE && !line.card && "FATURA" in text
+                val note = if (card) "Se você já lança as compras do cartão uma a uma, desmarque para não contar duas vezes." else null
+                PreviewLine(line, LineStatus.NEW, category, note)
+            }
+        }
+    }
+}
+
+private fun usualCategory(
+    kind: EntryKind,
+    text: String,
+): String =
+    when {
+        kind == EntryKind.EXPENSE -> Category.OTHER_EXPENSE.id
+        "SALARIO" in text -> Category.SALARY.id
+        else -> Category.OTHER_INCOME.id
+    }
+
+/** Investments, and the payment of the card seen from the card's side. */
+private fun isTransfer(
+    line: StatementLine,
+    text: String,
+): Boolean =
+    when (line.kind) {
+        EntryKind.EXPENSE -> listOf("CDB", "APLICACAO", "INVESTIMENTO").any { it in text }
+        EntryKind.INCOME -> listOf("CDB", "RESGATE").any { it in text } || (line.card && "PAGAMENTO" in text)
+    }
+
+/**
+ * An entry from another statement is only the same on the same day: some banks, such as C6, change the
+ * text from one export to the next. What was entered by hand can be some days off.
+ */
+private fun daysToCompare(entry: Entry): Long =
+    when {
+        entry.id.startsWith(STATEMENT_ID) -> 0
+        entry.settlesRecurring -> NEAR_BILL_DAYS
+        else -> NEAR_DAYS
+    }
+
+/** Bills and income not settled yet, in the months of the statement and the ones next to them. */
+private fun openItems(
+    finances: Finances,
+    lines: List<StatementLine>,
+): Map<Pair<EntryKind, Long>, MutableList<MonthItem>> {
+    if (finances.recurring.isEmpty()) return emptyMap()
+    return lines
+        .map { YearMonth.from(it.day) }
+        .flatMapTo(sortedSetOf()) { listOf(it.minusMonths(1), it, it.plusMonths(1)) }
+        .flatMap { month -> monthSummary(finances, month).let { it.bills + it.income } }
+        .filter { it.settledBy == null }
+        .groupBy { it.recurring.kind to it.cents }
+        .mapValues { it.value.toMutableList() }
+}
+
+private fun <T> MutableList<T>?.takeNearest(
+    day: LocalDate,
+    dayOf: (T) -> LocalDate,
+    maxDays: (T) -> Long,
+): T? {
+    fun distance(item: T) = abs(dayOf(item).toEpochDay() - day.toEpochDay())
+    val nearest = this?.filter { distance(it) <= maxDays(it) }?.minByOrNull(::distance) ?: return null
+    remove(nearest)
+    return nearest
+}
+
+/** Makes an entry of each chosen movement, and remembers the ones left out. */
+fun Finances.withImport(
+    preview: List<PreviewLine>,
+    chosen: Set<String>,
+    today: LocalDate,
+): Finances {
+    val (added, rest) = preview.filter { it.status != LineStatus.STORED }.partition { it.line.id in chosen }
+    val skipped = rest.filter { it.status != LineStatus.LEFT_OUT }
+    if (added.isEmpty() && skipped.isEmpty()) return this
+    // The preview has the latest day first; the entries are stored in the order they happened.
+    val made =
+        added.reversed().map { (line, _, category) ->
+            Entry(line.id, line.day, line.cents, line.kind, category, line.description.ifEmpty { null })
+        }
+    return copy(
+        entries = entries + made,
+        imports = imports + StatementImport(today, made.map { it.id }, skipped.map { it.line.id }),
+    )
+}
+
+/** Takes back the entries of the last import, also those changed since, and what it remembered. */
+fun Finances.withoutLastImport(): Finances {
+    val last = imports.lastOrNull() ?: return this
+    val added = last.added.toSet()
+    return copy(entries = entries.filter { it.id !in added }, imports = imports.dropLast(1))
+}

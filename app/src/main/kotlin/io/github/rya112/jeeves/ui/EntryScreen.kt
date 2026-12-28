@@ -150,9 +150,10 @@ fun DeleteButton(
     question: String,
     consequence: String,
     action: String,
+    label: String = "Apagar",
     delete: () -> Unit,
 ) {
     var asking by rememberSaveable { mutableStateOf(false) }
-    SecondaryButton("Apagar", Modifier.fillMaxWidth()) { asking = true }
+    SecondaryButton(label, Modifier.fillMaxWidth()) { asking = true }
     if (asking) Confirm(question, consequence, action, { asking = false }, delete)
 }

@@ -75,7 +75,14 @@ class FinanceTest {
         val month = YearMonth.of(2026, 12)
         val limited = finances.with(rent).withLimit("food", 5_000, month).withLimit("food", null, month.plusMonths(1))
         assertEquals(StoredFinances.Loaded(limited), parseFinances(third))
-        assertEquals(third, financesToJson(limited).toString())
+        assertEquals(third, financesToJson(limited, version = 3).toString())
+
+        val fourth =
+            third.replace("3,\"entries", "4,\"entries").dropLast(1) +
+                ""","imports":[{"day":"2026-12-28","added":["1"],"skipped":["x","y"]}]}"""
+        val imported = limited.copy(imports = listOf(StatementImport(day("2026-12-28"), listOf("1"), listOf("x", "y"))))
+        assertEquals(StoredFinances.Loaded(imported), parseFinances(fourth))
+        assertEquals(fourth, financesToJson(imported).toString())
     }
 
     @Test
@@ -103,6 +110,10 @@ class FinanceTest {
                 """{"version":1,"entries":[],"recurring":[]}""",
                 """{"version":2,"entries":[]}""",
                 """{"version":2,"entries":[],"recurring":[],"limits":[]}""",
+                """{"version":3,"entries":[],"recurring":[],"limits":[],"imports":[]}""",
+                """{"version":4,"entries":[],"recurring":[],"limits":[]}""",
+                """{"version":4,"entries":[],"recurring":[],"limits":[],"imports":[{"day":"2026-12-28","added":[1],"skipped":[]}]}""",
+                """{"version":4,"entries":[],"recurring":[],"limits":[],"imports":[{"day":"x","added":[],"skipped":[]}]}""",
                 """{"version":3,"entries":[],"recurring":[]}""",
                 """{"version":3,"entries":[],"recurring":[],"limits":[],"budgets":[]}""",
                 """{"version":3,"entries":[],"recurring":[],"limits":[{"category":"food","cents":0,"from":"2026-12"}]}""",
@@ -127,7 +138,7 @@ class FinanceTest {
         for (text in damaged) assertRefused(text.encodeToByteArray(), FinanceProblem.UNREADABLE)
         // Cut in the middle of a character.
         assertRefused(good.encodeToByteArray() + 0xC3.toByte(), FinanceProblem.UNREADABLE)
-        assertRefused("""{"version":4,"entries":"other"}""".encodeToByteArray(), FinanceProblem.NEWER_VERSION)
+        assertRefused("""{"version":5,"entries":"other"}""".encodeToByteArray(), FinanceProblem.NEWER_VERSION)
     }
 
     private fun assertRefused(

@@ -33,6 +33,10 @@ internal fun JsonElement?.asObject(): JsonObject = this as? JsonObject ?: EMPTY
 
 internal fun JsonObject.objects(key: String): List<JsonObject> = (this[key] as? JsonArray).orEmpty().map { it.asObject() }
 
+/** Anything that is not a text becomes an empty one. */
+internal fun JsonObject.texts(key: String): List<String> =
+    (this[key] as? JsonArray).orEmpty().map { item -> (item as? JsonPrimitive)?.takeIf { it.isString }?.content.orEmpty() }
+
 internal fun JsonObject.text(key: String): String? = (this[key] as? JsonPrimitive)?.takeIf { it.isString }?.content
 
 internal fun JsonObject.isTrue(key: String): Boolean = flag(key) == true

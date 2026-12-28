@@ -16,6 +16,7 @@ import io.github.rya112.jeeves.core.FinanceProblem
 import io.github.rya112.jeeves.core.FinanceSettings
 import io.github.rya112.jeeves.core.Finances
 import io.github.rya112.jeeves.core.GoogleError
+import io.github.rya112.jeeves.core.PreviewLine
 import io.github.rya112.jeeves.core.Recurring
 import io.github.rya112.jeeves.core.Reminder
 import io.github.rya112.jeeves.core.ReminderSettings
@@ -25,7 +26,9 @@ import io.github.rya112.jeeves.core.StoredFinances
 import io.github.rya112.jeeves.core.StoredGoogle
 import io.github.rya112.jeeves.core.composeReminder
 import io.github.rya112.jeeves.core.settle
+import io.github.rya112.jeeves.core.withImport
 import io.github.rya112.jeeves.core.withLimit
+import io.github.rya112.jeeves.core.withoutLastImport
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -92,6 +95,8 @@ class AppModel(
         private set
 
     val lock = FinanceLock(context) { settings.finances.protect }
+
+    val imports = ImportModel(context.contentResolver, scope)
 
     val backups =
         BackupModel(context.contentResolver, scope) { created -> change(settings.copy(backup = BackupRecord(last = created))) }
@@ -238,6 +243,14 @@ class AppModel(
     fun saveRecurring(item: Recurring): Boolean = changeRecords { it.with(item) }
 
     fun deleteRecurring(id: String): Boolean = changeRecords { it.withoutRecurring(id) }
+
+    /** Makes entries of the chosen movements of a statement. */
+    fun importLines(
+        preview: List<PreviewLine>,
+        chosen: Set<String>,
+    ): Boolean = changeRecords { it.withImport(preview, chosen, LocalDate.now()) }
+
+    fun undoImport(): Boolean = changeRecords { it.withoutLastImport() }
 
     /** From this month on; `null` removes it. */
     fun saveLimit(

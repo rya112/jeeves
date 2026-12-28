@@ -56,6 +56,7 @@ fun FinancesScreen(
     add: () -> Unit,
     edit: (Entry) -> Unit,
     openRecurring: () -> Unit,
+    openImport: () -> Unit,
     openBackup: () -> Unit,
 ) {
     val settings = model.settings.finances
@@ -122,6 +123,7 @@ fun FinancesScreen(
     Section("Lançamentos") {
         if (shown.entries.isEmpty()) Hint("Nenhum lançamento neste mês.")
         for (entry in shown.entries) EntryRow(entry, today, hidden) { edit(entry) }
+        LinkText("Importar extrato do banco", Modifier.fillMaxWidth(), onClick = openImport)
     }
     val backup = backupStatus(model.settings.backup, !model.finances.isEmpty, today)
     Section("Backup") {
@@ -209,7 +211,7 @@ private fun MonthItemRow(
 }
 
 @Composable
-private fun Total(
+fun Total(
     label: String,
     cents: Long,
     hidden: Boolean,
