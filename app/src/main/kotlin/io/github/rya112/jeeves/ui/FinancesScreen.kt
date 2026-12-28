@@ -21,7 +21,7 @@ import androidx.compose.ui.unit.dp
 import io.github.rya112.jeeves.AppModel
 import io.github.rya112.jeeves.core.Entry
 import io.github.rya112.jeeves.core.EntryKind
-import io.github.rya112.jeeves.core.FinanceProblem
+import io.github.rya112.jeeves.core.backupStatus
 import io.github.rya112.jeeves.core.categoryLabel
 import io.github.rya112.jeeves.core.dateLabel
 import io.github.rya112.jeeves.core.entriesOfMonth
@@ -38,13 +38,13 @@ fun FinancesScreen(
     showMonth: (YearMonth) -> Unit,
     add: () -> Unit,
     edit: (Entry) -> Unit,
+    openBackup: () -> Unit,
 ) {
     Title("Finanças")
-    val problem = model.financeProblem
-    if (problem != null && problem != FinanceProblem.NOT_SAVED) {
-        // Nothing can be added: the file must stay as it is.
-        Problem(problem.message)
+    if (model.financesRefused) {
+        model.financeProblem?.let { Problem(it.message) }
         SecondaryButton("Tentar de novo", Modifier.fillMaxWidth(), onClick = model::loadFinances)
+        SecondaryButton("Restaurar um backup ou apagar", Modifier.fillMaxWidth(), onClick = openBackup)
         return
     }
     PrimaryButton("+ Novo lançamento", onClick = add)
@@ -58,7 +58,15 @@ fun FinancesScreen(
         if (shown.entries.isEmpty()) Hint("Nenhum lançamento neste mês.")
         for (entry in shown.entries) EntryRow(entry, model.now.toLocalDate()) { edit(entry) }
     }
-    Hint("Os lançamentos ficam só neste celular. Ainda não há backup: desinstalar o app apaga tudo.")
+    val backup = backupStatus(model.settings.backup, model.entries.isNotEmpty(), model.now.toLocalDate())
+    Section("Backup") {
+        if (backup.overdue) {
+            Problem("${backup.text} Os lançamentos ficam só neste celular: perdê-lo ou desinstalar o app apaga tudo.")
+        } else {
+            Hint(backup.text)
+        }
+        LinkText("Fazer ou restaurar backup", Modifier.fillMaxWidth(), onClick = openBackup)
+    }
 }
 
 @Composable

@@ -26,6 +26,7 @@ class StoredTest {
             Settings(
                 ReminderSettings(true, time("06:30"), null, Vacation(day("2026-12-20"), day("2027-01-05"))),
                 mapOf("a@x" to false, "b" to true),
+                BackupRecord(day("2026-12-01"), day("2026-12-05")),
             )
         assertEquals(settings, Settings.fromJson(settings.toJson()))
         assertEquals(Settings(), Settings.fromJson(Settings().toJson()))

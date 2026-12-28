@@ -23,6 +23,7 @@ private val MONTHS =
         "dezembro",
     )
 private val DAY_AND_MONTH = DateTimeFormatter.ofPattern("dd/MM")
+private val FULL_DATE = DateTimeFormatter.ofPattern("dd/MM/yyyy")
 private val HOUR_AND_MINUTE = DateTimeFormatter.ofPattern("HH:mm")
 
 /** "ter 08/12", for short messages. */
@@ -36,6 +37,9 @@ fun monthLabel(month: YearMonth): String = "${MONTHS[month.monthValue - 1].repla
 
 /** "08/12". */
 fun dayAndMonth(day: LocalDate): String = day.format(DAY_AND_MONTH)
+
+/** "08/12/2026". */
+fun fullDate(day: LocalDate): String = day.format(FULL_DATE)
 
 /** "07:05". */
 fun clock(time: LocalTime): String = time.format(HOUR_AND_MINUTE)

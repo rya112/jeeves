@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
   Nothing goes into the cloud backup nor to a new phone: the calendar and the tasks are already in
-  Google, and the money records only leave the phone if the person asks for it.
+  Google, and the money records only leave the phone in the encrypted backup the person makes.
 -->
 <data-extraction-rules>
     <cloud-backup>

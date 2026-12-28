@@ -101,6 +101,25 @@ class FinanceTest {
     }
 
     @Test
+    fun `a refused file only goes away when the person asks`() {
+        file.writeText("damaged")
+        store.replace(listOf(lunch))
+        assertEquals(StoredFinances.Loaded(listOf(lunch)), store.load())
+
+        file.writeText("damaged")
+        store.delete()
+        assertEquals(StoredFinances.Missing, store.load())
+        store.delete()
+        assertEquals(emptyList<String>(), folder.list()?.toList())
+    }
+
+    @Test
+    fun `a failure to delete is reported`() {
+        File(file, "x").mkdirs()
+        assertEquals(FinanceProblem.NOT_DELETED, problemOf { store.delete() })
+    }
+
+    @Test
     fun `a failure to write is reported, and the previous content stays`() {
         store.update { listOf(lunch) }
         // A folder where the second file would go.
