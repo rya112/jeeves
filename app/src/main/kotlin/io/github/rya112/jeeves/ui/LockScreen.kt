@@ -6,11 +6,17 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.withResumed
 
-/** In the place of any screen of the Finances tab, while it is closed. Asks right away. */
+/** In the place of any screen of the Finances tab, while it is closed. Asks as soon as it is in sight. */
 @Composable
 fun LockScreen(ask: () -> Unit) {
-    LaunchedEffect(Unit) { ask() }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(Unit) {
+        // The tab closes when the app is hidden, and from there Android does not let it ask.
+        lifecycle.withResumed { ask() }
+    }
     Title("Finanças")
     Text("Para abrir, confirme com a biometria ou a senha do celular.")
     PrimaryButton("Desbloquear", onClick = ask)
