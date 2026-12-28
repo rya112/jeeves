@@ -217,7 +217,7 @@ fill "$zero" 500000 && fill 'Dia em que entra[^"]*' 5 && scroll_to '^Salvar$' &&
 scroll_to '^[+] Nova conta fixa$' && tap 'text="[+] Nova conta fixa"' && wait_for '^Conta fixa$' || fail "The form for the bill did not open."
 fill Nome Aluguel && fill "$zero" 150000 && fill 'Dia do vencimento[^"]*' 31 || fail "The bill could not be filled in."
 picture 13-bill
-scroll_to '^Salvar$' && tap 'text="Salvar"' && wait_for '^Todo dia 31$' || fail "The bill was not saved."
+scroll_to '^Salvar$' && tap 'text="Salvar"' && wait_for '^Contas fixas$' && scroll_to '^Todo dia 31$' || fail "The bill was not saved."
 scroll_to '^Casa$' && tap 'text="Casa"' && wait_for '^Limite: Casa$' && fill "$zero" 100000 && scroll_to '^Salvar$' && tap 'text="Salvar"' || fail "The limit could not be filled in."
 wait_for '^Todo dia 5$' && finances | grep -q '"limits":.*"category":"home","cents":100000' || fail "The limit was not saved."
 adb shell input keyevent BACK
