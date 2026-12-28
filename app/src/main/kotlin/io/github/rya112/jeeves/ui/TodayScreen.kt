@@ -62,7 +62,7 @@ fun WelcomeScreen(
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Title("Às suas ordens.")
-            Lead("O Jeeves reúne a agenda e as tarefas do Google num lugar só. Ele só lê, nunca muda nada.")
+            Lead("O Jeeves reúne a agenda e as tarefas do Google num lugar só. Ele só lê o Google, nunca muda nada lá.")
         }
         LinkGoogle("Vincular Google", model.linking, model.linkError, link)
         Hint(

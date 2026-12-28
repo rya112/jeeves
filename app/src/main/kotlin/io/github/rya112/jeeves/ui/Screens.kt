@@ -15,6 +15,8 @@ import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
@@ -26,6 +28,7 @@ import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -41,15 +44,21 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
 import io.github.rya112.jeeves.AppModel
+import java.time.YearMonth
+import java.util.UUID
 
 enum class Screen {
     TODAY,
     TASKS,
+    FINANCES,
+    ENTRY,
     SETTINGS,
     GOOGLE,
     REMINDERS,
@@ -62,11 +71,13 @@ private enum class Tab(
 ) {
     TODAY(Screen.TODAY, "Hoje", Icons.Today),
     TASKS(Screen.TASKS, "Tarefas", Icons.Tasks),
+    FINANCES(Screen.FINANCES, "Finanças", Icons.Finances),
     SETTINGS(Screen.SETTINGS, "Ajustes", Icons.Settings),
 }
 
-/** The tab each screen belongs to: the configuration ones are under Settings. */
-private fun tabOf(screen: Screen): Tab = Tab.entries.find { it.screen == screen } ?: Tab.SETTINGS
+/** The tab each screen belongs to: the entry is under Finances, and the configuration ones under Settings. */
+private fun tabOf(screen: Screen): Tab =
+    Tab.entries.find { it.screen == screen } ?: if (screen == Screen.ENTRY) Tab.FINANCES else Tab.SETTINGS
 
 @Composable
 fun JeevesScreens(
@@ -75,6 +86,13 @@ fun JeevesScreens(
 ) = JeevesTheme {
     var screen by rememberSaveable { mutableStateOf(Screen.TODAY) }
     val go = { to: Screen -> screen = to }
+    var month by rememberSaveable { mutableStateOf(YearMonth.from(model.now)) }
+    // The entry being added or changed.
+    var entryId by rememberSaveable { mutableStateOf("") }
+    val openEntry = { id: String ->
+        entryId = id
+        go(Screen.ENTRY)
+    }
     BackHandler(enabled = screen != Screen.TODAY) {
         val parent = tabOf(screen).screen
         go(if (screen == parent) Screen.TODAY else parent)
@@ -82,7 +100,9 @@ fun JeevesScreens(
     val welcome = screen == Screen.TODAY && model.google == null
     StatusBarOver(dark = welcome)
 
-    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+    val typing = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+
+    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).imePadding()) {
         // Behind the clock and the battery, so that what scrolls does not mix with them.
         Spacer(
             Modifier
@@ -97,15 +117,51 @@ fun JeevesScreens(
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 when (screen) {
-                    Screen.TODAY -> if (welcome) WelcomeScreen(model, link) else Page { TodayScreen(model, go) }
-                    Screen.TASKS -> Page { TasksScreen(model, go) }
-                    Screen.SETTINGS -> Page { SettingsScreen(model, go) }
-                    Screen.GOOGLE -> Page { GoogleScreen(model, link, go) }
-                    Screen.REMINDERS -> Page { RemindersScreen(model, go) }
+                    Screen.TODAY -> {
+                        if (welcome) WelcomeScreen(model, link) else Page { TodayScreen(model, go) }
+                    }
+
+                    Screen.TASKS -> {
+                        Page { TasksScreen(model, go) }
+                    }
+
+                    Screen.FINANCES -> {
+                        Page {
+                            FinancesScreen(
+                                model,
+                                month,
+                                showMonth = { month = it },
+                                add = { openEntry(UUID.randomUUID().toString()) },
+                                edit = { openEntry(it.id) },
+                            )
+                        }
+                    }
+
+                    Screen.ENTRY -> {
+                        Page {
+                            EntryScreen(model, entryId) { day ->
+                                if (day != null) month = YearMonth.from(day)
+                                go(Screen.FINANCES)
+                            }
+                        }
+                    }
+
+                    Screen.SETTINGS -> {
+                        Page { SettingsScreen(model, go) }
+                    }
+
+                    Screen.GOOGLE -> {
+                        Page { GoogleScreen(model, link, go) }
+                    }
+
+                    Screen.REMINDERS -> {
+                        Page { RemindersScreen(model, go) }
+                    }
                 }
             }
         }
-        TabBar(tabOf(screen), go)
+        // The keyboard needs the room.
+        if (!typing) TabBar(tabOf(screen), go)
     }
 }
 
@@ -163,6 +219,9 @@ private fun TabBar(
                 Text(
                     tab.label,
                     color = color,
+                    // With large text, smaller rather than cut.
+                    autoSize = TextAutoSize.StepBased(minFontSize = 6.sp, maxFontSize = Type.label.fontSize, stepSize = 0.5.sp),
+                    maxLines = 1,
                     style = Type.label.copy(fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium),
                 )
             }

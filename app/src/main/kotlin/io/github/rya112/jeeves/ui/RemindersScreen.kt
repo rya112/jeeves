@@ -1,7 +1,6 @@
 package io.github.rya112.jeeves.ui
 
 import android.Manifest
-import android.app.DatePickerDialog
 import android.app.TimePickerDialog
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -30,7 +29,6 @@ import io.github.rya112.jeeves.core.clock
 import io.github.rya112.jeeves.core.shortDay
 import java.time.LocalDate
 import java.time.LocalTime
-import java.time.ZoneId
 
 private const val HOW_TO_ALLOW =
     "Para ligar, abra Configurações › Apps › Jeeves › Notificações, permita, e toque em “Ligar avisos” de novo."
@@ -145,37 +143,13 @@ private fun VacationFields(
     onChange: (Vacation?) -> Unit,
 ) {
     val context = LocalContext.current
-
-    fun pick(
-        start: LocalDate,
-        min: LocalDate?,
-        onPick: (LocalDate) -> Unit,
-    ) {
-        val dialog =
-            DatePickerDialog(
-                context,
-                { _, year, month, day -> onPick(LocalDate.of(year, month + 1, day)) },
-                start.year,
-                start.monthValue - 1,
-                start.dayOfMonth,
-            )
-        // The end never comes before the start.
-        min?.let {
-            dialog.datePicker.minDate =
-                it
-                    .atTime(LocalTime.NOON)
-                    .atZone(ZoneId.systemDefault())
-                    .toInstant()
-                    .toEpochMilli()
-        }
-        dialog.show()
-    }
     Field("De", vacation?.let { shortDay(it.from) } ?: "Sem férias", "Sem férias", vacation != null, { onChange(null) }) {
-        pick(vacation?.from ?: today, min = null) { from -> onChange(Vacation(from, maxOf(from, vacation?.to ?: from))) }
+        pickDay(context, vacation?.from ?: today) { from -> onChange(Vacation(from, maxOf(from, vacation?.to ?: from))) }
     }
     if (vacation != null) {
         Field("Até", shortDay(vacation.to), clear = null, canClear = false, onClear = {}) {
-            pick(vacation.to, min = vacation.from) { to -> onChange(Vacation(vacation.from, maxOf(vacation.from, to))) }
+            // The end never comes before the start.
+            pickDay(context, vacation.to, min = vacation.from) { to -> onChange(Vacation(vacation.from, maxOf(vacation.from, to))) }
         }
     }
 }

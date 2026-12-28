@@ -1,5 +1,7 @@
 package io.github.rya112.jeeves.ui
 
+import android.app.DatePickerDialog
+import android.content.Context
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -43,6 +45,8 @@ import io.github.rya112.jeeves.core.clock
 import io.github.rya112.jeeves.core.dateLabel
 import io.github.rya112.jeeves.core.isOverdue
 import java.time.LocalDate
+import java.time.LocalTime
+import java.time.ZoneId
 
 @Composable
 fun Title(text: String) = Text(text, Modifier.semantics { heading() }, style = Type.title)
@@ -203,6 +207,32 @@ fun EventList(events: List<DayEvent>) =
             }
         }
     }
+
+/** Opens Android's calendar; `min` is the first day that can be chosen. */
+fun pickDay(
+    context: Context,
+    start: LocalDate,
+    min: LocalDate? = null,
+    onPick: (LocalDate) -> Unit,
+) {
+    val dialog =
+        DatePickerDialog(
+            context,
+            { _, year, month, day -> onPick(LocalDate.of(year, month + 1, day)) },
+            start.year,
+            start.monthValue - 1,
+            start.dayOfMonth,
+        )
+    min?.let {
+        dialog.datePicker.minDate =
+            it
+                .atTime(LocalTime.NOON)
+                .atZone(ZoneId.systemDefault())
+                .toInstant()
+                .toEpochMilli()
+    }
+    dialog.show()
+}
 
 /** The rounded square behind the butler and the refresh button. */
 fun Modifier.rounded(

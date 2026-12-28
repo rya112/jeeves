@@ -40,7 +40,7 @@ Uma verificação automática, que a pessoa ligaria se quisesse, pode vir depois
 
 O APK de teste (artefato `jeeves-test-apk` do CI, nos PRs e na `main`) é o mesmo build do publicado, não depurável, assinado com uma chave de teste fixa, guardada no segredo `JEEVES_DEBUG_KEYSTORE_B64` (criado por `scripts/create-debug-key.sh`). Por isso um APK de teste instala por cima do anterior. O APK publicado usa outra chave, e o Android não o instala por cima do de teste. Para trocar:
 
-1. Desinstale o app de teste.
+1. Desinstale o app de teste. Isso apaga os lançamentos de [Finanças](finances.md), que ainda não têm backup.
 2. Instale o APK publicado e vincule o Google de novo. O certificado é outro, e precisa do próprio cliente Android no Google Cloud ([conta Google](google-account.md#configurar-o-google-cloud-uma-vez)).
 
 ## Para quem publica

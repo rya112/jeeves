@@ -85,11 +85,13 @@ class AppModel(
     private var googleScreen: CompletableDeferred<ActivityResult>? = null
 
     init {
-        when (val stored = store.finances.load()) {
-            StoredFinances.Missing -> Unit
-            is StoredFinances.Loaded -> entries = stored.entries
-            is StoredFinances.Refused -> financeProblem = stored.problem
-        }
+        loadFinances()
+    }
+
+    fun loadFinances() {
+        val stored = store.finances.load()
+        entries = (stored as? StoredFinances.Loaded)?.entries.orEmpty()
+        financeProblem = (stored as? StoredFinances.Refused)?.problem
     }
 
     private fun currentMinute(): LocalDateTime = LocalDateTime.now().truncatedTo(ChronoUnit.MINUTES)

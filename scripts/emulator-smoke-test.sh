@@ -4,11 +4,13 @@
 # 2. linking Google on an emulator without Google services fails with a message, without
 #    crashing the app (the real login can only be tested on a phone);
 # 3. turning the reminders on asks for Android's permission;
-# 4. with a read of Google stored by the test, every screen shows it, also when a new read fails
+# 4. without Google, an entry is added in Finances, changed and deleted; it survives closing the app,
+#    and a damaged file is reported and left as it is;
+# 5. with a read of Google stored by the test, every screen shows it, also when a new read fails
 #    and after closing and reopening the app;
-# 5. the morning summary arrives with the event, and the next one is scheduled, also after the
+# 6. the morning summary arrives with the event, and the next one is scheduled, also after the
 #    phone restarts;
-# 6. with the second APK (the release build, which goes to the phone), installs from scratch, opens
+# 7. with the second APK (the release build, which goes to the phone), installs from scratch, opens
 #    and tries to link; its files cannot be reached.
 # The app's interface is in Portuguese, and so are the texts expected here.
 set -euo pipefail
@@ -121,11 +123,58 @@ picture 3-time-picker
 adb shell input keyevent BACK
 echo "Reminders: permission asked when turned on, and the time can be changed."
 
-# What a read of Google would have stored, with an event starting now, and the summary in 2 minutes.
+# Finances, still without Google. The file is what counts: what is on the screen must be in it.
+finances() { app_sh 'cat no_backup/finances.json'; }
+# Back closes the keyboard, but without one it would leave the screen.
+hide_keyboard() {
+  if grep -q 'mInputShown=true' <<<"$(adb shell dumpsys input_method)"; then adb shell input keyevent BACK; sleep 1; fi
+}
+tap 'text="Finanças"' && wait_for 'Nenhum lançamento neste mês' || fail "The Finances screen did not show up."
+tap 'text="[+] Novo lançamento"' && wait_for '^Valor$' || fail "The new entry did not open."
+sleep 1
+adb shell input text 1234
+wait_for '^R\$.+12,34$' || fail "The typed amount did not show up."
+picture 4-entry-typing
+hide_keyboard
+tap 'text="Mercado"' || fail "The category did not show up."
+scroll_to '^Salvar$' || fail "The button to save did not show up."
+picture 5-entry
+tap 'text="Salvar"' && wait_for '^Lançamentos$' || fail "Saving did not go back to the list."
+scroll_to '^Mercado$' || fail "The new entry is not in the list."
+picture 6-finances
+finances | grep -q '"cents":1234,"kind":"EXPENSE","category":"groceries"' || fail "The entry was not stored."
+adb shell am force-stop "$package"
+# The largest text, on a 320 px wide screen.
+adb shell settings put system font_scale 2.0
+open_app
+tap 'text="Finanças"' && scroll_to '^Mercado$' || fail "The entry is gone after closing the app."
+picture 7-finances-large-text
+adb shell settings put system font_scale 1.0
+sleep 2
+scroll_to '^Mercado$' && tap 'text="Mercado"' && wait_for '^Editar lançamento$' || fail "The entry did not open."
+tap 'text="Receita"' && wait_for '^Salário$' && tap 'text="Salário"' || fail "The income categories did not show up."
+scroll_to '^Salvar$' && tap 'text="Salvar"' && wait_for '^Lançamentos$' || fail "Saving the change did not go back to the list."
+finances | grep -q '"cents":1234,"kind":"INCOME","category":"salary"' || fail "The change was not stored."
+scroll_to '^Salário$' && tap 'text="Salário"' && wait_for '^Editar lançamento$' || fail "The changed entry did not open."
+scroll_to '^Apagar$' && tap 'text="Apagar"' && wait_for '^Apagar este lançamento' || fail "Deleting did not ask first."
+picture 8-delete
+tap 'text="Apagar lançamento"' && wait_for 'Nenhum lançamento neste mês' || fail "The entry was not deleted."
+finances | grep -q '"entries":\[\]' || fail "The deleted entry is still stored."
+adb shell am force-stop "$package"
+echo damaged | app_write no_backup/finances.json
+open_app
+tap 'text="Finanças"' && wait_for 'Não foi possível ler os seus dados' || fail "The damaged file was not reported."
+if grep -q 'Novo lançamento' emulator/text.txt; then fail "A new entry is offered over a damaged file."; fi
+picture 9-damaged
+[ "$(finances | tr -d '\r')" = damaged ] || fail "The damaged file was changed."
+app_sh 'rm no_backup/finances.json'
+tap 'text="Tentar de novo"' && wait_for 'Nenhum lançamento neste mês' || fail "Trying again did not read the file again."
+echo "Finances: adds, changes and deletes without Google, and leaves a damaged file alone."
+
+# What a read of Google would have stored, with an event starting now.
 adb shell am force-stop "$package"
 adb shell appops set "$package" SCHEDULE_EXACT_ALARM allow
 now=$(adb shell date +%s | tr -d '\r')
-summary_time=$(adb shell date -d "@$((now + 130))" +%H:%M | tr -d '\r')
 today=$(adb shell date +%Y-%m-%d | tr -d '\r')
 python3 - "$now" "$today" <<'PY' | app_write no_backup/google.json
 import datetime, json, sys
@@ -138,26 +187,32 @@ print(json.dumps({
     "tasks": [{"id": "1", "title": "LateTask", "due": day(-1)}, {"id": "2", "title": "TaskToday", "due": day(0)},
               {"id": "3", "title": "TaskLater", "due": day(5)}, {"id": "4", "title": "TaskUndated", "due": None}]}))
 PY
-echo "{\"reminders\":{\"enabled\":true,\"morning\":\"$summary_time\",\"evening\":null}}" | app_write no_backup/settings.json
 open_app
 wait_for '^EmulatorEvent$' || fail "The stored event did not show up on the Today screen."
 wait_for 'Mostrando a leitura de' || fail "The failed read did not say that the stored one is showing."
-picture 4-today
+picture 10-today
 scroll_to '^LateTask$' || fail "The overdue task did not show up on the Today screen."
 tap 'text="Ver mais 2 tarefas"' || { scroll_to '^Ver mais 2 tarefas$' && tap 'text="Ver mais 2 tarefas"'; } || fail "The link to the other tasks did not show up."
 wait_for '^Atrasadas$' || fail "The Tasks screen did not show up."
-picture 5-tasks
+picture 11-tasks
 scroll_to '^TaskUndated$' || fail "The undated task did not show up."
 tap 'text="Ajustes"' && wait_for '1 de 1 aparece no app' || fail "Settings did not count the calendar."
-picture 6-settings
+picture 12-settings
 tap 'text="Calendários"' && wait_for '^Google vinculado\.$' && scroll_to '^Smoke$' || fail "The calendar did not show up in the list."
-picture 7-google
+picture 13-google
 tap 'text="Smoke"' && sleep 1
 app_sh 'cat no_backup/settings.json' | grep -q '"smoke":false' || fail "Turning a calendar off was not stored."
 tap 'text="Smoke"' && sleep 1
 echo "The last read is on every screen, without access to the device's calendar."
 
-# The summary, with the app closed (but not force-stopped, which undoes the alarms).
+# The summary, 30 to 90 seconds from now. Only set here: the screens above take long enough for it to
+# go off while the calendar is turned off, or to be scheduled again for the next day.
+adb shell am force-stop "$package"
+summary_time=$(adb shell 'date -d "@$(($(date +%s) + 90))" +%H:%M' | tr -d '\r')
+echo "{\"reminders\":{\"enabled\":true,\"morning\":\"$summary_time\",\"evening\":null}}" | app_write no_backup/settings.json
+open_app
+wait_for '^EmulatorEvent$' || fail "The stored event did not show up before the summary."
+# With the app closed (but not force-stopped again, which undoes the alarms).
 adb shell input keyevent HOME
 delivered=false
 for _ in $(seq 1 100); do
@@ -173,7 +228,7 @@ $delivered || fail "The $summary_time summary did not arrive with the event."
 grep -q 'Sem leitura nova: dados de' <<<"$notifications" || fail "The summary did not say that the data is old."
 adb shell cmd statusbar expand-notifications
 sleep 2
-picture 8-notification
+picture 14-notification
 adb shell cmd statusbar collapse
 alarms() { adb shell dumpsys alarm | grep -c "$package/.ReminderReceiver" || true; }
 [ "$(alarms)" -gt 0 ] || fail "The next reminder was not scheduled."
@@ -195,7 +250,7 @@ adb shell wm dismiss-keyguard || true
 adb shell cmd uimode night yes
 open_app
 wait_for '^Vincular Google$|^Tarefas$' || fail "The app did not open after the restart."
-picture 9-dark
+picture 15-dark
 adb shell cmd uimode night no
 echo "After a restart, the reminder is scheduled again."
 if grep -q "FATAL EXCEPTION" <<<"$(adb logcat -d)"; then fail "Something crashed."; fi
@@ -209,7 +264,7 @@ open_app
 wait_for '^Vincular Google$' || fail "The first screen of the release APK did not show up."
 tap 'text="Vincular Google"' || fail "Button to link Google not found in the release APK."
 wait_for 'Resposta do Google: ' || fail "The release APK did not show the failure to link."
-picture 10-release
+picture 16-release
 if grep -q "FATAL EXCEPTION" <<<"$(adb logcat -d)"; then fail "The release APK crashed."; fi
 echo "Release APK: opens, tries to link and is not debuggable."
 
