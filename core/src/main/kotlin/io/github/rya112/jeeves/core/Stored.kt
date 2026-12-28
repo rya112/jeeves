@@ -10,7 +10,7 @@ import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
 import java.time.Instant
 
-// What the app stores on the device, as JSON. Everything here can be rebuilt: the real data
+// What the app stores on the device, as JSON, besides the money records. Everything here can be rebuilt: the real data
 // lives in Google. When reading, whatever makes no sense is left out.
 
 /** The last read; its existence means Google is linked. */
@@ -78,10 +78,11 @@ data class StoredGoogle(
     }
 }
 
-/** The app's settings: the reminders and which calendars show. */
+/** The app's settings: the reminders, which calendars show, and when the last backup was. */
 data class Settings(
     val reminders: ReminderSettings = ReminderSettings(),
     val calendars: CalendarChoices = emptyMap(),
+    val backup: BackupRecord = BackupRecord(),
 ) {
     fun toJson(): String =
         buildJsonObject {
@@ -99,6 +100,10 @@ data class Settings(
             putJsonObject("calendars") {
                 for ((id, visible) in calendars) put(id, visible)
             }
+            putJsonObject("backup") {
+                putOrNull("last", backup.last)
+                putOrNull("changedSince", backup.changedSince)
+            }
         }.toString()
 
     companion object {
@@ -108,6 +113,7 @@ data class Settings(
             return Settings(
                 reminders = parseReminderSettings(stored["reminders"].asObject()),
                 calendars = choices.keys.mapNotNull { id -> choices.flag(id)?.let { id to it } }.toMap(),
+                backup = stored["backup"].asObject().let { BackupRecord(it.date("last"), it.date("changedSince")) },
             )
         }
     }

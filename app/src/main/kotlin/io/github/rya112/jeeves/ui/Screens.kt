@@ -59,6 +59,7 @@ enum class Screen {
     TASKS,
     FINANCES,
     ENTRY,
+    BACKUP,
     SETTINGS,
     GOOGLE,
     REMINDERS,
@@ -75,9 +76,14 @@ private enum class Tab(
     SETTINGS(Screen.SETTINGS, "Ajustes", Icons.Settings),
 }
 
-/** The tab each screen belongs to: the entry is under Finances, and the configuration ones under Settings. */
+/** The tab each screen belongs to. */
 private fun tabOf(screen: Screen): Tab =
-    Tab.entries.find { it.screen == screen } ?: if (screen == Screen.ENTRY) Tab.FINANCES else Tab.SETTINGS
+    when (screen) {
+        Screen.TODAY -> Tab.TODAY
+        Screen.TASKS -> Tab.TASKS
+        Screen.FINANCES, Screen.ENTRY, Screen.BACKUP -> Tab.FINANCES
+        Screen.SETTINGS, Screen.GOOGLE, Screen.REMINDERS -> Tab.SETTINGS
+    }
 
 @Composable
 fun JeevesScreens(
@@ -133,6 +139,7 @@ fun JeevesScreens(
                                 showMonth = { month = it },
                                 add = { openEntry(UUID.randomUUID().toString()) },
                                 edit = { openEntry(it.id) },
+                                openBackup = { go(Screen.BACKUP) },
                             )
                         }
                     }
@@ -144,6 +151,10 @@ fun JeevesScreens(
                                 go(Screen.FINANCES)
                             }
                         }
+                    }
+
+                    Screen.BACKUP -> {
+                        Page { BackupScreen(model, close = { go(Screen.FINANCES) }) }
                     }
 
                     Screen.SETTINGS -> {

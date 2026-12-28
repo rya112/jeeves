@@ -5,7 +5,8 @@
 #    crashing the app (the real login can only be tested on a phone);
 # 3. turning the reminders on asks for Android's permission;
 # 4. without Google, an entry is added in Finances, changed and deleted; it survives closing the app,
-#    and a damaged file is reported and left as it is;
+#    a backup is made, everything is deleted and restored from it, and a damaged file is reported and
+#    left as it is;
 # 5. with a read of Google stored by the test, every screen shows it, also when a new read fails
 #    and after closing and reopening the app;
 # 6. the morning summary arrives with the event, and the next one is scheduled, also after the
@@ -155,9 +156,44 @@ scroll_to '^Mercado$' && tap 'text="Mercado"' && wait_for '^Editar lançamento$'
 tap 'text="Receita"' && wait_for '^Salário$' && tap 'text="Salário"' || fail "The income categories did not show up."
 scroll_to '^Salvar$' && tap 'text="Salvar"' && wait_for '^Lançamentos$' || fail "Saving the change did not go back to the list."
 finances | grep -q '"cents":1234,"kind":"INCOME","category":"salary"' || fail "The change was not stored."
+# The backup, through Android's own file picker.
+stored="$(finances)"
+scroll_to '^Fazer ou restaurar backup$' && tap 'text="Fazer ou restaurar backup"' && wait_for '^Ainda não há backup' || fail "The Backup screen did not show up."
+type_password() {
+  scroll_to "^$1\$" && tap "text=\"$1\"" && sleep 1 && adb shell input text "$2" && sleep 1 && hide_keyboard
+}
+type_password 'Senha do backup' correct-horse && type_password 'Repita a senha' correct-horse || fail "The password fields did not show up."
+picture 8-backup
+scroll_to '^Escolher onde salvar$' && tap 'text="Escolher onde salvar"' || fail "The button to save the backup did not show up."
+wait_for '^jeeves-financas-.*backup$' || fail "Android did not ask where to save the backup."
+picture 9-save-backup
+tap 'text="(SAVE|Save)"' && wait_for '^Backup salvo' || fail "The backup was not saved."
+# With the slash: /sdcard is a link, which find does not follow.
+backup_file="$(adb shell 'find /sdcard/ -name "jeeves-financas-*.backup" 2>/dev/null' | tr -d '\r')"
+[ -n "$backup_file" ] && [ "$(adb shell head -c 8 "$backup_file" </dev/null)" = JEEVESBK ] || fail "The backup is not where it was saved: $backup_file"
+if grep -qa salary <<<"$(adb exec-out cat "$backup_file" | tr -d '\0')"; then fail "The backup can be read without the password."; fi
+scroll_to '^Apagar dados de finanças$' && tap 'text="Apagar dados de finanças"' && wait_for '^Apagar todos os dados' || fail "Deleting everything did not ask first."
+adb shell am force-stop "$package"
+[ "$(finances)" = "$stored" ] || fail "Something was deleted without confirming."
+open_app
+tap 'text="Finanças"' && scroll_to '^Fazer ou restaurar backup$' && grep -q 'Está em dia' emulator/text.txt || fail "The last backup was not remembered."
+tap 'text="Fazer ou restaurar backup"' && scroll_to '^Apagar dados de finanças$' && tap 'text="Apagar dados de finanças"' || fail "The Backup screen did not open again."
+wait_for '^Apagar todos os dados' && tap 'text="Apagar tudo"' || fail "Deleting everything could not be confirmed."
+sleep 1
+if app_sh 'ls no_backup/finances.json' 2>/dev/null | grep -q .; then fail "The money records were not deleted."; fi
+scroll_to '^Escolher arquivo$' && tap 'text="Escolher arquivo"' && wait_for '^jeeves-financas-.*backup$' || fail "The backup is not in Android's file picker."
+picture 10-choose-backup
+tap 'text="jeeves-financas-[^"]*"' && wait_for '^Abrir backup$' || fail "The backup did not ask for the password."
+type_password Senha wrong-horse && tap 'text="Abrir backup"' && wait_for '^A senha não confere' || fail "A wrong password was not refused."
+type_password Senha correct-horse && tap 'text="Abrir backup"' && wait_for 'com 1 lançamento, de' || fail "The backup did not open."
+picture 11-restore
+scroll_to '^Restaurar$' && tap 'text="Restaurar"' && wait_for '^Lançamentos$' || fail "Restoring did not go back to the list."
+[ "$(finances)" = "$stored" ] || fail "What was restored is not what was stored."
+echo "Backup: saved encrypted where the person chose, and restored only with the password."
+
 scroll_to '^Salário$' && tap 'text="Salário"' && wait_for '^Editar lançamento$' || fail "The changed entry did not open."
 scroll_to '^Apagar$' && tap 'text="Apagar"' && wait_for '^Apagar este lançamento' || fail "Deleting did not ask first."
-picture 8-delete
+picture 12-delete
 tap 'text="Apagar lançamento"' && wait_for 'Nenhum lançamento neste mês' || fail "The entry was not deleted."
 finances | grep -q '"entries":\[\]' || fail "The deleted entry is still stored."
 adb shell am force-stop "$package"
@@ -165,7 +201,7 @@ echo damaged | app_write no_backup/finances.json
 open_app
 tap 'text="Finanças"' && wait_for 'Não foi possível ler os seus dados' || fail "The damaged file was not reported."
 if grep -q 'Novo lançamento' emulator/text.txt; then fail "A new entry is offered over a damaged file."; fi
-picture 9-damaged
+picture 13-damaged
 [ "$(finances | tr -d '\r')" = damaged ] || fail "The damaged file was changed."
 app_sh 'rm no_backup/finances.json'
 tap 'text="Tentar de novo"' && wait_for 'Nenhum lançamento neste mês' || fail "Trying again did not read the file again."
@@ -190,16 +226,16 @@ PY
 open_app
 wait_for '^EmulatorEvent$' || fail "The stored event did not show up on the Today screen."
 wait_for 'Mostrando a leitura de' || fail "The failed read did not say that the stored one is showing."
-picture 10-today
+picture 14-today
 scroll_to '^LateTask$' || fail "The overdue task did not show up on the Today screen."
 tap 'text="Ver mais 2 tarefas"' || { scroll_to '^Ver mais 2 tarefas$' && tap 'text="Ver mais 2 tarefas"'; } || fail "The link to the other tasks did not show up."
 wait_for '^Atrasadas$' || fail "The Tasks screen did not show up."
-picture 11-tasks
+picture 15-tasks
 scroll_to '^TaskUndated$' || fail "The undated task did not show up."
 tap 'text="Ajustes"' && wait_for '1 de 1 aparece no app' || fail "Settings did not count the calendar."
-picture 12-settings
+picture 16-settings
 tap 'text="Calendários"' && wait_for '^Google vinculado\.$' && scroll_to '^Smoke$' || fail "The calendar did not show up in the list."
-picture 13-google
+picture 17-google
 tap 'text="Smoke"' && sleep 1
 app_sh 'cat no_backup/settings.json' | grep -q '"smoke":false' || fail "Turning a calendar off was not stored."
 tap 'text="Smoke"' && sleep 1
@@ -228,7 +264,7 @@ $delivered || fail "The $summary_time summary did not arrive with the event."
 grep -q 'Sem leitura nova: dados de' <<<"$notifications" || fail "The summary did not say that the data is old."
 adb shell cmd statusbar expand-notifications
 sleep 2
-picture 14-notification
+picture 18-notification
 adb shell cmd statusbar collapse
 alarms() { adb shell dumpsys alarm | grep -c "$package/.ReminderReceiver" || true; }
 [ "$(alarms)" -gt 0 ] || fail "The next reminder was not scheduled."
@@ -250,7 +286,7 @@ adb shell wm dismiss-keyguard || true
 adb shell cmd uimode night yes
 open_app
 wait_for '^Vincular Google$|^Tarefas$' || fail "The app did not open after the restart."
-picture 15-dark
+picture 19-dark
 adb shell cmd uimode night no
 echo "After a restart, the reminder is scheduled again."
 if grep -q "FATAL EXCEPTION" <<<"$(adb logcat -d)"; then fail "Something crashed."; fi
@@ -264,7 +300,7 @@ open_app
 wait_for '^Vincular Google$' || fail "The first screen of the release APK did not show up."
 tap 'text="Vincular Google"' || fail "Button to link Google not found in the release APK."
 wait_for 'Resposta do Google: ' || fail "The release APK did not show the failure to link."
-picture 16-release
+picture 20-release
 if grep -q "FATAL EXCEPTION" <<<"$(adb logcat -d)"; then fail "The release APK crashed."; fi
 echo "Release APK: opens, tries to link and is not debuggable."
 

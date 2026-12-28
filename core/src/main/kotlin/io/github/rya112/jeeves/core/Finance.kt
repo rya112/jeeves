@@ -14,7 +14,7 @@ import java.nio.file.StandardCopyOption
 import java.time.LocalDate
 
 // The person's own money records. Unlike the last read of Google, nothing here can be rebuilt:
-// reading is strict, and a file that was not fully understood is never written over.
+// reading is strict, and a file that was not fully understood is only replaced if the person asks.
 
 enum class EntryKind {
     EXPENSE,
@@ -52,6 +52,7 @@ enum class FinanceProblem(
     UNREADABLE("Não foi possível ler os seus dados de finanças. O arquivo foi mantido como está, e nada será gravado por cima dele."),
     NEWER_VERSION("Os seus dados de finanças são de uma versão mais nova do Jeeves. Atualize o app para usá-los."),
     NOT_SAVED("Não foi possível salvar. Confira o espaço livre no celular e tente de novo."),
+    NOT_DELETED("Não foi possível apagar os dados de finanças. Tente de novo."),
 }
 
 class FinanceError(
@@ -93,9 +94,11 @@ internal fun financesToJson(entries: List<Entry>): JsonObject =
         }
     }
 
-internal fun parseFinances(text: String): StoredFinances {
+internal fun parseFinances(text: String): StoredFinances =
+    parseStoredObject(text)?.let(::parseFinances) ?: StoredFinances.Refused(FinanceProblem.UNREADABLE)
+
+internal fun parseFinances(stored: JsonObject): StoredFinances {
     val unreadable = StoredFinances.Refused(FinanceProblem.UNREADABLE)
-    val stored = parseStoredObject(text) ?: return unreadable
     val version = stored.number("version") ?: return unreadable
     if (version > FORMAT_VERSION) return StoredFinances.Refused(FinanceProblem.NEWER_VERSION)
     val entries = stored.objects("entries").map { parseEntry(it) ?: return unreadable }
@@ -144,14 +147,30 @@ class FinanceStore(
                 is StoredFinances.Loaded -> stored.entries
                 is StoredFinances.Refused -> throw FinanceError(stored.problem)
             }
-        val changed = change(current)
+        return change(current).also(::replace)
+    }
+
+    /**
+     * Puts these entries in the place of whatever is there, even a file that could not be read: only
+     * for when the person asks for that. Throws [FinanceError], leaving the file as it was.
+     */
+    fun replace(entries: List<Entry>) {
         try {
-            write(financesToJson(changed).toString())
+            write(financesToJson(entries).toString())
         } catch (e: IOException) {
             newFile.delete()
             throw FinanceError(FinanceProblem.NOT_SAVED, e)
         }
-        return changed
+    }
+
+    /** Deletes everything, also a file that could not be read. Throws [FinanceError]. */
+    fun delete() {
+        try {
+            Files.deleteIfExists(newFile.toPath())
+            Files.deleteIfExists(file.toPath())
+        } catch (e: IOException) {
+            throw FinanceError(FinanceProblem.NOT_DELETED, e)
+        }
     }
 
     /**

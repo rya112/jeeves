@@ -32,12 +32,12 @@ O código se divide em dois módulos:
 O controle financeiro está em construção ([#3](https://github.com/rya112/jeeves/issues/3)) e por enquanto tem só a [aba de lançamentos](finances.md). Os lançamentos são da pessoa e não existem em outro lugar. Por isso, o arquivo deles (`finances.json`) segue regras mais rígidas que os outros dois:
 
 - **Ausente, ilegível e de versão mais nova são casos diferentes.** Só o primeiro começa do zero.
-- **O que não foi lido por inteiro nunca é sobrescrito.** Um campo desconhecido já basta para o app recusar o arquivo e deixá-lo como está.
+- **O que não foi lido por inteiro nunca é sobrescrito**, a não ser que a pessoa restaure um backup ou apague tudo, com confirmação. Um campo desconhecido já basta para o app recusar o arquivo e deixá-lo como está.
 - **Só conta como salvo o que foi gravado.** Cada mudança vai para um segundo arquivo, que só substitui o primeiro quando está completo. Se falhar, vale o anterior, e o app diz o motivo.
 - **O formato tem versão.** Qualquer mudança nele, mesmo um campo novo, aumenta o número.
 - **Os valores são centavos inteiros**, sem arredondamento.
 
-Desvincular o Google não mexe nesse arquivo. Desinstalar o app o apaga, e ainda não há backup ([#8](https://github.com/rya112/jeeves/issues/8)).
+Desvincular o Google não mexe nesse arquivo. Desinstalar o app o apaga; para isso há o [backup](finances.md#backup), que a pessoa faz quando quer.
 
 ## O que sai do aparelho
 
@@ -46,6 +46,7 @@ Desvincular o Google não mexe nesse arquivo. Desinstalar o app o apaga, e ainda
 | Nada | — | Até vincular o Google |
 | O pedido de leitura da agenda e das tarefas, com o token da conta | Google (`www.googleapis.com` e `tasks.googleapis.com`) | Com o Google vinculado: ao abrir, ao voltar para o app, em **Atualizar** e na hora de cada aviso |
 | O token a cancelar | Google (`oauth2.googleapis.com`) | Ao desvincular |
+| O backup das finanças, cifrado | O lugar que a pessoa escolher, pelo seletor de arquivos do Android | Só quando ela faz um backup |
 
 Não há servidor do Jeeves, analytics nem telemetria. O login usa a biblioteca oficial do Google (`play-services-auth`), que conversa com o Google Play Services do celular.
 

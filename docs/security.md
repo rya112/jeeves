@@ -25,6 +25,18 @@ O que o Jeeves protege, como, e o que fica de fora. Para avisar sobre uma falha,
 - O texto dos avisos é montado na hora de avisar; não fica guardado no sistema antes disso.
 - Quem vem da versão web: na primeira abertura, o app apaga o que ela guardou (armazenamento do WebView e textos dos avisos agendados).
 
+## O backup das finanças
+
+O arquivo sai do celular e pode parar em outras mãos. Por isso, ele é cifrado:
+
+- **AES-256-GCM**, com a chave derivada da senha por PBKDF2-HMAC-SHA256 (600 mil iterações). O sal e o nonce são novos a cada arquivo.
+- Qualquer byte alterado, inclusive no cabeçalho, faz o app recusar o arquivo. Nada muda no celular antes de o conteúdo ser aberto, conferido e confirmado pela pessoa.
+- A senha não é guardada, não vai para log e não entra no estado que o Android salva das telas. O app exige pelo menos 10 caracteres, mas quem tem o arquivo pode tentar senhas sem limite: **uma senha fraca continua sendo fraca**.
+- O nome do arquivo tem a data, e o tamanho dá uma ideia de quantos lançamentos há.
+- O app não pede acesso aos arquivos do celular nem ao Drive: só alcança o arquivo que a pessoa escolhe no seletor do Android.
+
+O formato está descrito em `core` (`Backup.kt`).
+
 ## A tela de bloqueio
 
 Os avisos mostram títulos de eventos e tarefas. Se o celular estiver com **ocultar conteúdo sensível** ligado para a tela de bloqueio, aparece só "Resumo da manhã" ou "Check-in da noite". Sem essa opção, o Android mostra o texto inteiro: a escolha fica em Configurações › Notificações.

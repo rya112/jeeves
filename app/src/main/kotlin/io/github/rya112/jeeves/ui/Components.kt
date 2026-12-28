@@ -16,11 +16,13 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -101,6 +103,31 @@ fun SecondaryButton(
 ) {
     Text(text, color = if (enabled) MaterialTheme.colorScheme.onBackground else Color.Unspecified, style = Type.strong)
 }
+
+/** Asks before something that cannot be undone. */
+@Composable
+fun Confirm(
+    question: String,
+    consequence: String,
+    action: String,
+    close: () -> Unit,
+    onConfirm: () -> Unit,
+) = AlertDialog(
+    onDismissRequest = close,
+    title = { Text(question, style = Type.section) },
+    text = { Text(consequence) },
+    confirmButton = {
+        TextButton(
+            onClick = {
+                close()
+                onConfirm()
+            },
+        ) { Text(action, color = MaterialTheme.colorScheme.error, style = Type.strong) }
+    },
+    dismissButton = { TextButton(onClick = close) { Text("Cancelar", style = Type.strong) } },
+    containerColor = MaterialTheme.colorScheme.surfaceContainer,
+    textContentColor = MaterialTheme.colorScheme.onSurface,
+)
 
 /** Text that is a link: opens another screen or the browser. */
 @Composable

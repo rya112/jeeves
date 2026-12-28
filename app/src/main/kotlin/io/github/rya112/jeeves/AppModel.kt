@@ -7,6 +7,8 @@ import androidx.activity.result.ActivityResult
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import io.github.rya112.jeeves.core.Backup
+import io.github.rya112.jeeves.core.BackupRecord
 import io.github.rya112.jeeves.core.Entry
 import io.github.rya112.jeeves.core.FailureReason
 import io.github.rya112.jeeves.core.FinanceError
@@ -80,6 +82,13 @@ class AppModel(
     var financeProblem by mutableStateOf<FinanceProblem?>(null)
         private set
 
+    /** The stored file must stay as it is: nothing can be added, only restored or deleted. */
+    var financesRefused by mutableStateOf(false)
+        private set
+
+    val backups =
+        BackupModel(context.contentResolver, scope) { created -> change(settings.copy(backup = BackupRecord(last = created))) }
+
     private var readAgain = false
     private var reading: Job? = null
     private var googleScreen: CompletableDeferred<ActivityResult>? = null
@@ -92,6 +101,7 @@ class AppModel(
         val stored = store.finances.load()
         entries = (stored as? StoredFinances.Loaded)?.entries.orEmpty()
         financeProblem = (stored as? StoredFinances.Refused)?.problem
+        financesRefused = stored is StoredFinances.Refused
     }
 
     private fun currentMinute(): LocalDateTime = LocalDateTime.now().truncatedTo(ChronoUnit.MINUTES)
@@ -218,13 +228,36 @@ class AppModel(
 
     fun deleteEntry(id: String): Boolean = changeEntries { it.without(id) }
 
-    private fun changeEntries(change: (List<Entry>) -> List<Entry>): Boolean =
+    private fun changeEntries(changeIn: (List<Entry>) -> List<Entry>): Boolean =
+        changeFinances {
+            entries = store.finances.update(changeIn)
+            change(settings.copy(backup = settings.backup.changed(LocalDateTime.now().toLocalDate())))
+        }
+
+    /** Puts what is in the backup in the place of what is stored; `false` if it was not possible. */
+    fun restore(backup: Backup): Boolean =
+        changeFinances {
+            store.finances.replace(backup.entries)
+            entries = backup.entries
+            change(settings.copy(backup = BackupRecord(last = backup.created)))
+        }
+
+    fun deleteFinances(): Boolean =
+        changeFinances {
+            store.finances.delete()
+            entries = emptyList()
+            change(settings.copy(backup = BackupRecord()))
+        }
+
+    private fun changeFinances(action: () -> Unit): Boolean =
         try {
-            entries = store.finances.update(change)
+            action()
             financeProblem = null
+            financesRefused = false
             true
         } catch (e: FinanceError) {
             financeProblem = e.problem
+            if (e.problem == FinanceProblem.UNREADABLE || e.problem == FinanceProblem.NEWER_VERSION) financesRefused = true
             false
         }
 

@@ -6,12 +6,10 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -148,21 +146,5 @@ private fun <T> Choices(
 private fun DeleteButton(delete: () -> Unit) {
     var asking by rememberSaveable { mutableStateOf(false) }
     SecondaryButton("Apagar", Modifier.fillMaxWidth()) { asking = true }
-    if (!asking) return
-    AlertDialog(
-        onDismissRequest = { asking = false },
-        title = { Text("Apagar este lançamento?", style = Type.section) },
-        text = { Text("Não dá para desfazer.") },
-        confirmButton = {
-            TextButton(
-                onClick = {
-                    asking = false
-                    delete()
-                },
-            ) { Text("Apagar lançamento", color = MaterialTheme.colorScheme.error, style = Type.strong) }
-        },
-        dismissButton = { TextButton(onClick = { asking = false }) { Text("Cancelar", style = Type.strong) } },
-        containerColor = MaterialTheme.colorScheme.surfaceContainer,
-        textContentColor = MaterialTheme.colorScheme.onSurface,
-    )
+    if (asking) Confirm("Apagar este lançamento?", "Não dá para desfazer.", "Apagar lançamento", { asking = false }, delete)
 }
