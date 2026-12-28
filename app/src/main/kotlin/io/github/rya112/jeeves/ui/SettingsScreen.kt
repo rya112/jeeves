@@ -6,8 +6,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -28,6 +30,7 @@ private const val RELEASES_PAGE = "https://github.com/rya112/jeeves/releases"
 @Composable
 fun SettingsScreen(
     model: AppModel,
+    ask: (() -> Unit) -> Unit,
     go: (Screen) -> Unit,
 ) {
     val google = model.google
@@ -52,6 +55,13 @@ fun SettingsScreen(
             go(Screen.REMINDERS)
         }
     }
+    Section("Privacidade") {
+        val finances = model.settings.finances
+        ProtectFinances(finances.protect) { on ->
+            val change = { model.changeFinanceSettings(finances.copy(protect = on)) }
+            if (on) change() else ask(change)
+        }
+    }
     Column(
         Modifier
             .fillMaxWidth()
@@ -63,6 +73,19 @@ fun SettingsScreen(
         Text("Para criar ou concluir compromissos e tarefas, use os apps do Google. O que você lança em Finanças fica só neste celular.")
     }
     Version()
+}
+
+@Composable
+private fun ProtectFinances(
+    on: Boolean,
+    onChange: (Boolean) -> Unit,
+) = ListRow(Modifier.toggleable(on, role = Role.Switch, onValueChange = onChange)) {
+    Icon(Icons.Lock, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+    Column(Modifier.weight(1f).padding(vertical = 6.dp)) {
+        Text("Proteger Finanças", style = Type.strong)
+        Hint("Pede a biometria ou a senha do celular para abrir, e impede capturas de tela.")
+    }
+    Switch(on, onCheckedChange = null)
 }
 
 /** The installed version; in published ones, the link to see if there is a newer one. */

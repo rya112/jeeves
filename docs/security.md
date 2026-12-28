@@ -25,6 +25,20 @@ O que o Jeeves protege, como, e o que fica de fora. Para avisar sobre uma falha,
 - O texto dos avisos é montado na hora de avisar; não fica guardado no sistema antes disso.
 - Quem vem da versão web: na primeira abertura, o app apaga o que ela guardou (armazenamento do WebView e textos dos avisos agendados).
 
+## A aba Finanças
+
+- Vem protegida: para abrir, o Android pede a biometria ou a senha do celular. O app só recebe a resposta, sim ou não, e não precisa de permissão para isso.
+- Sair do app ou apagar a tela bloqueia de novo. A exceção é o seletor de arquivos do backup, por até 2 minutos.
+- Fazer um backup e desligar a proteção pedem a confirmação outra vez.
+- Com a aba na tela, capturas, gravação de tela e a lista de apps recentes não mostram o conteúdo (`FLAG_SECURE`).
+
+O que isso **não** cobre:
+
+- **É uma proteção da tela, não do arquivo.** Ela não acrescenta cifra aos dados guardados: vale o que está em [Os dados no celular](#os-dados-no-celular).
+- Quem sabe a senha do celular, ou tem a digital cadastrada nele, abre a aba.
+- Sem bloqueio de tela no celular, a aba fica aberta, e o app avisa.
+- Uma foto da tela tirada com outro aparelho.
+
 ## O backup das finanças
 
 O arquivo sai do celular e pode parar em outras mãos. Por isso, ele é cifrado:

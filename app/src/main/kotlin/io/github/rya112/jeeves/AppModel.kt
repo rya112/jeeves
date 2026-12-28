@@ -13,6 +13,7 @@ import io.github.rya112.jeeves.core.Entry
 import io.github.rya112.jeeves.core.FailureReason
 import io.github.rya112.jeeves.core.FinanceError
 import io.github.rya112.jeeves.core.FinanceProblem
+import io.github.rya112.jeeves.core.FinanceSettings
 import io.github.rya112.jeeves.core.GoogleError
 import io.github.rya112.jeeves.core.Reminder
 import io.github.rya112.jeeves.core.ReminderSettings
@@ -85,6 +86,8 @@ class AppModel(
     /** The stored file must stay as it is: nothing can be added, only restored or deleted. */
     var financesRefused by mutableStateOf(false)
         private set
+
+    val lock = FinanceLock(context) { settings.finances.protect }
 
     val backups =
         BackupModel(context.contentResolver, scope) { created -> change(settings.copy(backup = BackupRecord(last = created))) }
@@ -260,6 +263,8 @@ class AppModel(
             if (e.problem == FinanceProblem.UNREADABLE || e.problem == FinanceProblem.NEWER_VERSION) financesRefused = true
             false
         }
+
+    fun changeFinanceSettings(finances: FinanceSettings) = change(settings.copy(finances = finances))
 
     fun changeReminders(reminders: ReminderSettings) = change(settings.copy(reminders = reminders))
 

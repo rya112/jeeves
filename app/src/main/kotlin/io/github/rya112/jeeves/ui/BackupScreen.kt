@@ -28,10 +28,36 @@ import io.github.rya112.jeeves.core.summary
 
 private const val ANY_FILE = "application/octet-stream"
 
+/**
+ * Android's file pickers, which outlive the Backup screen: it may be locked when they answer.
+ * Returns what opens the one to choose a backup.
+ */
+@Composable
+fun rememberBackupPickers(model: AppModel): () -> Unit {
+    val backups = model.backups
+    val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(ANY_FILE), backups::save)
+    val choose = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument(), backups::choose)
+    val step = backups.step
+    LaunchedEffect(step) {
+        if (step is BackupStep.Sealed && !step.picking) {
+            backups.picking()
+            model.lock.pickerOpened()
+            save.launch("jeeves-financas-${step.created}.backup")
+        }
+    }
+    return {
+        model.lock.pickerOpened()
+        // Some apps that keep files do not know what kind this one is.
+        choose.launch(arrayOf("*/*"))
+    }
+}
+
 /** Makes a backup, restores one, and deletes everything. */
 @Composable
 fun BackupScreen(
     model: AppModel,
+    ask: (() -> Unit) -> Unit,
+    choose: () -> Unit,
     close: () -> Unit,
 ) {
     val backups = model.backups
@@ -45,25 +71,15 @@ fun BackupScreen(
     var failed by rememberSaveable { mutableStateOf(false) }
     if (failed) model.financeProblem?.let { Problem(it.message) }
 
-    val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(ANY_FILE), backups::save)
-    val choose = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument(), backups::choose)
-    val step = backups.step
-    LaunchedEffect(step) {
-        if (step is BackupStep.Sealed && !step.picking) {
-            backups.picking()
-            save.launch("jeeves-financas-${step.created}.backup")
-        }
-    }
-    when (step) {
+    when (val step = backups.step) {
         BackupStep.Idle -> {
             if (!model.financesRefused && model.entries.isNotEmpty()) {
-                MakeBackup { password -> backups.seal(Backup(today, model.entries), password) }
+                MakeBackup { password -> ask { backups.seal(Backup(today, model.entries), password) } }
             }
             Card {
                 SectionTitle("Restaurar")
                 Text("Escolha o arquivo do backup. Antes de mudar algo, o Jeeves mostra o que há nele.")
-                // Some apps that keep files do not know what kind this one is.
-                SecondaryButton("Escolher arquivo", Modifier.fillMaxWidth()) { choose.launch(arrayOf("*/*")) }
+                SecondaryButton("Escolher arquivo", Modifier.fillMaxWidth(), onClick = choose)
             }
             if (model.financesRefused || model.entries.isNotEmpty()) DeleteAll { failed = !model.deleteFinances() }
         }
@@ -80,13 +96,11 @@ fun BackupScreen(
             Card {
                 SectionTitle("Restaurar este backup?")
                 Text(step.backup.summary())
-                Text(
-                    if (model.financesRefused) {
-                        "Ele entra no lugar do arquivo que não pôde ser lido."
-                    } else {
-                        "Os lançamentos que estão neste celular (${model.entries.size}) serão substituídos. Não dá para desfazer."
-                    },
-                )
+                if (model.financesRefused) {
+                    Text("Ele entra no lugar do arquivo que não pôde ser lido.")
+                } else if (model.entries.isNotEmpty()) {
+                    Text("Os lançamentos que estão neste celular (${model.entries.size}) serão substituídos. Não dá para desfazer.")
+                }
                 PrimaryButton("Restaurar") {
                     failed = !model.restore(step.backup)
                     if (!failed) {

@@ -1,7 +1,10 @@
 package io.github.rya112.jeeves.ui
 
+import android.app.Activity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
@@ -40,6 +43,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -91,14 +95,32 @@ fun JeevesScreens(
     link: () -> Unit,
 ) = JeevesTheme {
     var screen by rememberSaveable { mutableStateOf(Screen.TODAY) }
-    val go = { to: Screen -> screen = to }
     var month by rememberSaveable { mutableStateOf(YearMonth.from(model.now)) }
     // The entry being added or changed.
     var entryId by rememberSaveable { mutableStateOf("") }
+    // What was typed survives the lock: leaving to look something up must not lose it.
+    val drafts = rememberSaveableStateHolder()
+    val go = { to: Screen ->
+        if (to != Screen.ENTRY) drafts.removeState(entryId)
+        screen = to
+    }
     val openEntry = { id: String ->
         entryId = id
         go(Screen.ENTRY)
     }
+    val confirm =
+        rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+            model.lock.answer(it.resultCode == Activity.RESULT_OK)
+        }
+    // Runs the action after Android confirms who it is, or right away if there is nothing to confirm.
+    val ask = { action: () -> Unit ->
+        val request = model.lock.request(action)
+        if (request == null) action() else confirm.launch(request)
+    }
+    val chooseBackup = rememberBackupPickers(model)
+    val finances = tabOf(screen) == Tab.FINANCES
+    val locked = finances && model.lock.closed
+    HideFromCaptures(finances && model.settings.finances.protect)
     BackHandler(enabled = screen != Screen.TODAY) {
         val parent = tabOf(screen).screen
         go(if (screen == parent) Screen.TODAY else parent)
@@ -117,11 +139,15 @@ fun JeevesScreens(
                 .background(if (welcome) Brand else MaterialTheme.colorScheme.background),
         )
         // Each screen has its own scroll position.
-        key(screen, welcome) {
+        key(screen, welcome, locked) {
             Column(
                 Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
+                if (locked) {
+                    Page { LockScreen { ask {} } }
+                    return@Column
+                }
                 when (screen) {
                     Screen.TODAY -> {
                         if (welcome) WelcomeScreen(model, link) else Page { TodayScreen(model, go) }
@@ -145,20 +171,22 @@ fun JeevesScreens(
                     }
 
                     Screen.ENTRY -> {
-                        Page {
-                            EntryScreen(model, entryId) { day ->
-                                if (day != null) month = YearMonth.from(day)
-                                go(Screen.FINANCES)
+                        drafts.SaveableStateProvider(entryId) {
+                            Page {
+                                EntryScreen(model, entryId) { day ->
+                                    if (day != null) month = YearMonth.from(day)
+                                    go(Screen.FINANCES)
+                                }
                             }
                         }
                     }
 
                     Screen.BACKUP -> {
-                        Page { BackupScreen(model, close = { go(Screen.FINANCES) }) }
+                        Page { BackupScreen(model, ask, chooseBackup, close = { go(Screen.FINANCES) }) }
                     }
 
                     Screen.SETTINGS -> {
-                        Page { SettingsScreen(model, go) }
+                        Page { SettingsScreen(model, ask, go) }
                     }
 
                     Screen.GOOGLE -> {
