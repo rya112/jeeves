@@ -78,10 +78,18 @@ data class StoredGoogle(
     }
 }
 
-/** The app's settings: the reminders, which calendars show, and when the last backup was. */
+/** How the Finances tab shows. */
+data class FinanceSettings(
+    /** Asks to confirm who it is, and keeps the tab out of screenshots. */
+    val protect: Boolean = true,
+    val hideAmounts: Boolean = false,
+)
+
+/** The app's settings, and when the last backup was. */
 data class Settings(
     val reminders: ReminderSettings = ReminderSettings(),
     val calendars: CalendarChoices = emptyMap(),
+    val finances: FinanceSettings = FinanceSettings(),
     val backup: BackupRecord = BackupRecord(),
 ) {
     fun toJson(): String =
@@ -100,6 +108,10 @@ data class Settings(
             putJsonObject("calendars") {
                 for ((id, visible) in calendars) put(id, visible)
             }
+            putJsonObject("finances") {
+                put("protect", finances.protect)
+                put("hideAmounts", finances.hideAmounts)
+            }
             putJsonObject("backup") {
                 putOrNull("last", backup.last)
                 putOrNull("changedSince", backup.changedSince)
@@ -113,6 +125,8 @@ data class Settings(
             return Settings(
                 reminders = parseReminderSettings(stored["reminders"].asObject()),
                 calendars = choices.keys.mapNotNull { id -> choices.flag(id)?.let { id to it } }.toMap(),
+                // Protected unless the file clearly says otherwise.
+                finances = stored["finances"].asObject().let { FinanceSettings(it.flag("protect") ?: true, it.isTrue("hideAmounts")) },
                 backup = stored["backup"].asObject().let { BackupRecord(it.date("last"), it.date("changedSince")) },
             )
         }

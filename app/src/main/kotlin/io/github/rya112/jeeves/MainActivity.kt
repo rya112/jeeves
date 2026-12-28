@@ -40,6 +40,17 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onStart() {
+        super.onStart()
+        model.lock.appShown()
+    }
+
+    override fun onStop() {
+        super.onStop()
+        // Turning the phone is not leaving.
+        if (!isChangingConfigurations) model.lock.appHidden()
+    }
+
     private fun link() {
         model.link(this) { googleScreen.launch(IntentSenderRequest.Builder(it).build()) }
     }

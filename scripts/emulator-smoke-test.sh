@@ -7,6 +7,7 @@
 # 4. without Google, an entry is added in Finances, changed and deleted; it survives closing the app,
 #    a backup is made, everything is deleted and restored from it, and a damaged file is reported and
 #    left as it is;
+#    the tab opens only with the phone's PIN, and closes again when leaving the app;
 # 5. with a read of Google stored by the test, every screen shows it, also when a new read fails
 #    and after closing and reopening the app;
 # 6. the morning summary arrives with the event, and the next one is scheduled, also after the
@@ -130,7 +131,16 @@ finances() { app_sh 'cat no_backup/finances.json'; }
 hide_keyboard() {
   if grep -q 'mInputShown=true' <<<"$(adb shell dumpsys input_method)"; then adb shell input keyevent BACK; sleep 1; fi
 }
+secure_window() { adb shell dumpsys window windows | grep -A 30 "Window{.*$package/.*MainActivity" | grep -q 'SECURE'; }
 tap 'text="Finanças"' && wait_for 'Nenhum lançamento neste mês' || fail "The Finances screen did not show up."
+grep -q 'não tem bloqueio de tela' emulator/text.txt || fail "The screen did not say that the phone has no lock."
+secure_window || fail "The Finances screen can be captured."
+# Off, for the pictures below; there is nothing to confirm while the phone has no PIN.
+tap 'text="Ajustes"' && scroll_to '^Proteger Finanças$' && tap 'text="Proteger Finanças"' || fail "The protection is not in Settings."
+sleep 1
+app_sh 'cat no_backup/settings.json' | grep -q '"protect":false' || fail "Turning the protection off was not stored."
+tap 'text="Finanças"' && wait_for 'Nenhum lançamento neste mês' || fail "The Finances screen did not show up again."
+if secure_window; then fail "Without the protection, the Finances screen still cannot be captured."; fi
 tap 'text="[+] Novo lançamento"' && wait_for '^Valor$' || fail "The new entry did not open."
 sleep 1
 adb shell input text 1234
@@ -205,6 +215,30 @@ picture 13-damaged
 [ "$(finances | tr -d '\r')" = damaged ] || fail "The damaged file was changed."
 app_sh 'rm no_backup/finances.json'
 tap 'text="Tentar de novo"' && wait_for 'Nenhum lançamento neste mês' || fail "Trying again did not read the file again."
+
+# The lock, with a PIN on the phone.
+# The app notices it when it is shown again, as after creating one in Android's settings.
+adb shell input keyevent HOME
+sleep 1
+adb shell locksettings set-pin 1234 >/dev/null
+open_app
+tap 'text="Ajustes"' && scroll_to '^Proteger Finanças$' && tap 'text="Proteger Finanças"' || fail "The protection could not be turned on."
+type_pin() { adb shell input text 1234 && adb shell input keyevent ENTER; }
+tap 'text="Finanças"' && wait_for '^Finanças do Jeeves$' || fail "Finances opened without asking who it is."
+type_pin
+wait_for '^[+] Novo lançamento$' || fail "Finances did not open with the PIN."
+secure_window || fail "The protected screen can be captured."
+tap 'text="[+] Novo lançamento"' && wait_for '^Valor$' && sleep 1 && adb shell input text 55 && wait_for '0,55$' || fail "The new entry did not open under the lock."
+adb shell input keyevent HOME
+sleep 2
+open_app
+wait_for '^Finanças do Jeeves$' || fail "Coming back did not ask again."
+adb shell input keyevent BACK
+wait_for '^Desbloquear$' || { adb shell input keyevent BACK; wait_for '^Desbloquear$'; } || fail "Refusing to confirm did not keep the tab closed."
+if grep -q '0,55' emulator/text.txt; then fail "The entry shows behind the lock."; fi
+tap 'text="Desbloquear"' && wait_for '^Finanças do Jeeves$' && type_pin && wait_for '0,55$' || fail "What was being typed was lost."
+adb shell locksettings clear --old 1234 >/dev/null
+echo "Lock: opens only with the PIN, closes when leaving, and keeps what was being typed."
 echo "Finances: adds, changes and deletes without Google, and leaves a damaged file alone."
 
 # What a read of Google would have stored, with an event starting now.

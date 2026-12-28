@@ -2,6 +2,7 @@ package io.github.rya112.jeeves.ui
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -14,6 +15,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -40,7 +42,19 @@ fun FinancesScreen(
     edit: (Entry) -> Unit,
     openBackup: () -> Unit,
 ) {
-    Title("Finanças")
+    val settings = model.settings.finances
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.weight(1f)) { Title("Finanças") }
+        IconButton(onClick = { model.changeFinanceSettings(settings.copy(hideAmounts = !settings.hideAmounts)) }) {
+            Icon(
+                if (settings.hideAmounts) Icons.Hidden else Icons.Shown,
+                if (settings.hideAmounts) "Mostrar valores" else "Esconder valores",
+            )
+        }
+    }
+    if (settings.protect && !model.lock.deviceSecure) {
+        Hint("Este celular não tem bloqueio de tela: quem o pegar pode abrir esta aba. Crie uma senha nas Configurações do Android.")
+    }
     if (model.financesRefused) {
         model.financeProblem?.let { Problem(it.message) }
         SecondaryButton("Tentar de novo", Modifier.fillMaxWidth(), onClick = model::loadFinances)
@@ -51,12 +65,12 @@ fun FinancesScreen(
     val shown = remember(model.entries, month) { entriesOfMonth(model.entries, month) }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         MonthPicker(month, showMonth)
-        Total("Gastos", shown.spent)
-        Total("Receitas", shown.received)
+        Total("Gastos", shown.spent, settings.hideAmounts)
+        Total("Receitas", shown.received, settings.hideAmounts)
     }
     Section("Lançamentos") {
         if (shown.entries.isEmpty()) Hint("Nenhum lançamento neste mês.")
-        for (entry in shown.entries) EntryRow(entry, model.now.toLocalDate()) { edit(entry) }
+        for (entry in shown.entries) EntryRow(entry, model.now.toLocalDate(), settings.hideAmounts) { edit(entry) }
     }
     val backup = backupStatus(model.settings.backup, model.entries.isNotEmpty(), model.now.toLocalDate())
     Section("Backup") {
@@ -88,18 +102,32 @@ private fun MonthPicker(
 private fun Total(
     label: String,
     cents: Long,
+    hidden: Boolean,
 ) = Row(
     Modifier.fillMaxWidth().semantics(mergeDescendants = true) {},
     horizontalArrangement = Arrangement.spacedBy(14.dp),
 ) {
     Text(label, Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant)
-    Text(formatCents(cents), style = Type.strong)
+    Amount(cents, hidden)
 }
+
+@Composable
+private fun Amount(
+    cents: Long,
+    hidden: Boolean,
+    received: Boolean = false,
+) = Text(
+    if (hidden) "R$\u00A0••••" else (if (received) "+" else "") + formatCents(cents),
+    if (hidden) Modifier.semantics { contentDescription = "valor escondido" } else Modifier,
+    color = if (received) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onBackground,
+    style = Type.strong,
+)
 
 @Composable
 private fun EntryRow(
     entry: Entry,
     today: LocalDate,
+    hidden: Boolean,
     edit: () -> Unit,
 ) = ListRow(Modifier.clickable(onClickLabel = "Editar", role = Role.Button, onClick = edit)) {
     val description = entry.description
@@ -109,10 +137,5 @@ private fun EntryRow(
         Hint(if (description == null) date else "${entry.categoryLabel}, $date")
     }
     // The sign, and not only the colour, tells money received from money spent.
-    val received = entry.kind == EntryKind.INCOME
-    Text(
-        (if (received) "+" else "") + formatCents(entry.cents),
-        color = if (received) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onBackground,
-        style = Type.strong,
-    )
+    Amount(entry.cents, hidden, received = entry.kind == EntryKind.INCOME)
 }

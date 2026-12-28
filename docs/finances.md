@@ -1,6 +1,6 @@
 # Finanças
 
-> Em construção ([#3](https://github.com/rya112/jeeves/issues/3)). A aba só entra em uma versão publicada junto com o bloqueio ([#7](https://github.com/rya112/jeeves/issues/7)). Até lá, ela aparece só no APK de teste.
+> Em construção ([#3](https://github.com/rya112/jeeves/issues/3)): ainda faltam as contas fixas, os limites por categoria e a importação de extrato.
 
 A aba **Finanças** guarda o que a pessoa gasta e recebe. Ela funciona sem o Google vinculado, sem internet e sem configurar nada.
 
@@ -15,6 +15,16 @@ A data já vem como hoje, e a descrição é opcional. Para uma receita, troque 
 ## Ver, mudar e apagar
 
 A aba mostra um mês por vez, com o total de gastos e de receitas; as setas trocam o mês. Toque em um lançamento para mudar ou apagar. Apagar pede confirmação e não tem volta.
+
+## Proteção
+
+A aba pede a biometria ou a senha do celular para abrir, e de novo depois de sair do app. O que estava sendo digitado em um lançamento continua lá. Fazer um backup também pede a confirmação.
+
+Enquanto a aba está na tela, o Android não deixa capturar a imagem nem mostra o conteúdo na lista de apps recentes.
+
+- **Esconder os valores:** toque no olho ao lado do título. A escolha fica guardada.
+- **Desligar a proteção:** em **Ajustes › Proteger Finanças**, com a mesma confirmação.
+- **Celular sem bloqueio de tela:** não há o que pedir, e a aba avisa que está aberta. Crie uma senha nas configurações do Android.
 
 ## Backup
 
@@ -45,4 +55,4 @@ O backup é um arquivo cifrado com uma senha que só a pessoa sabe. Ele fica ond
 - **O backup é manual:** o que foi lançado depois do último se perde com o celular ou ao desinstalar o app.
 - As categorias são fixas, e só há reais.
 
-Como o arquivo é protegido contra perda está em [arquitetura](architecture.md#dados-próprios). As regras ficam em `core` (`Finance.kt`, `Money.kt` e `Backup.kt`); as telas, em `FinancesScreen.kt`, `EntryScreen.kt` e `BackupScreen.kt`. A cifra está em [segurança](security.md#o-backup-das-finanças).
+Como o arquivo é protegido contra perda está em [arquitetura](architecture.md#dados-próprios). As regras ficam em `core` (`Finance.kt`, `Money.kt` e `Backup.kt`); as telas, em `FinancesScreen.kt`, `EntryScreen.kt`, `BackupScreen.kt` e `LockScreen.kt`. A cifra está em [segurança](security.md#o-backup-das-finanças).
