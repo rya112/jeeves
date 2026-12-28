@@ -10,6 +10,13 @@ private const val NEAR_DAYS = 3L
 /** The same for a bill, which is often paid some days before or after it is due. */
 private const val NEAR_BILL_DAYS = 5L
 
+/** A card bill is paid some days after its last purchase, which may be a while before it closes. */
+private const val BILL_PAID_BEFORE = 5L
+private const val BILL_PAID_AFTER = 25L
+
+/** How far back from a payment the purchases of its bill go. */
+private const val BILL_DAYS = 45L
+
 /** What one import did, to undo it and to know what was already decided. */
 data class StatementImport(
     val day: LocalDate,
@@ -68,17 +75,17 @@ fun previewOf(
     val openItems = openItems(finances, statement.lines)
     val categories =
         finances.entries.filter { it.description != null }.associate {
-            (it.kind to comparable(it.description.orEmpty())) to
-                it.category
+            (it.kind to withoutInstallment(comparable(it.description.orEmpty()))) to it.category
         }
+    val purchases = finances.entries.filter { it.id.startsWith(CARD_BILL_ID) && it.kind == EntryKind.EXPENSE }.map { it.day }
 
     return statement.lines.sortedByDescending { it.day }.map { line ->
         val text = comparable(line.description)
-        val category = categories[line.kind to text] ?: usualCategory(line.kind, text)
+        val category = categories[line.kind to withoutInstallment(text)] ?: line.category ?: usualCategory(line.kind, text)
         if (line.id in stored) return@map PreviewLine(line, LineStatus.STORED, category, null)
         if (line.id in decided) return@map PreviewLine(line, LineStatus.LEFT_OUT, category, "Você deixou de fora ou apagou antes.")
 
-        val same = others[line.kind to line.cents].takeNearest(line.day, { it.day }, ::daysToCompare)
+        val same = others[line.kind to line.cents].takeNearest(line.day, { it.day }, { daysToCompare(it, line) })
         val item = if (same == null) openItems[line.kind to line.cents].takeNearest(line.day, { it.due }, { NEAR_BILL_DAYS }) else null
         when {
             same != null -> {
@@ -97,14 +104,49 @@ fun previewOf(
                 PreviewLine(line, LineStatus.TRANSFER, category, note)
             }
 
+            paysBill(line.kind, line.card, text) -> {
+                val known = isOfCard(text) && purchases.any { it in line.day.minusDays(BILL_DAYS)..line.day }
+                if (known) {
+                    val note = "As compras do cartão já estão no app: importar o pagamento contaria duas vezes."
+                    PreviewLine(line, LineStatus.TRANSFER, category, note)
+                } else {
+                    val note = "Se você já lança as compras do cartão uma a uma, desmarque para não contar duas vezes."
+                    PreviewLine(line, LineStatus.NEW, category, note)
+                }
+            }
+
             else -> {
-                val card = line.kind == EntryKind.EXPENSE && !line.card && "FATURA" in text
-                val note = if (card) "Se você já lança as compras do cartão uma a uma, desmarque para não contar duas vezes." else null
-                PreviewLine(line, LineStatus.NEW, category, note)
+                PreviewLine(line, LineStatus.NEW, category, line.note)
             }
         }
     }
 }
+
+/** The payment of this card bill, if it seems to be there already, as one expense. */
+fun paymentOf(
+    statement: Statement,
+    finances: Finances,
+): Entry? {
+    if (statement.lines.none { it.id.startsWith(CARD_BILL_ID) }) return null
+    val last = statement.lines.maxOf { it.day }
+    return finances.entries.lastOrNull {
+        !it.id.startsWith(CARD_BILL_ID) &&
+            it.day in last.minusDays(BILL_PAID_BEFORE)..last.plusDays(BILL_PAID_AFTER) &&
+            paysBill(it.kind, false, comparable(it.description.orEmpty()))
+    }
+}
+
+/** Some banks write "PGTO FAT CARTAO". It can also be the bill of something else, such as a phone. */
+private fun paysBill(
+    kind: EntryKind,
+    card: Boolean,
+    text: String,
+): Boolean = kind == EntryKind.EXPENSE && !card && Regex("\\bFAT(URA)?\\b").containsMatchIn(text)
+
+private fun isOfCard(text: String): Boolean = "CARTAO" in text || Regex("\\bC6\\b").containsMatchIn(text)
+
+/** "LOJA 4/10" is the same as "LOJA 3/10" to choose a category. */
+private fun withoutInstallment(text: String): String = text.replace(Regex(" [0-9]{1,3}/[0-9]{1,3}$"), "")
 
 private fun usualCategory(
     kind: EntryKind,
@@ -128,11 +170,16 @@ private fun isTransfer(
 
 /**
  * An entry from another statement is only the same on the same day: some banks, such as C6, change the
- * text from one export to the next. What was entered by hand can be some days off.
+ * text from one export to the next. A purchase with the card is never a movement of the account. What
+ * was entered by hand can be some days off.
  */
-private fun daysToCompare(entry: Entry): Long =
+private fun daysToCompare(
+    entry: Entry,
+    line: StatementLine,
+): Long =
     when {
-        entry.id.startsWith(STATEMENT_ID) -> 0
+        entry.id.startsWith(OFX_ID) -> if (line.id.startsWith(CARD_BILL_ID)) -1 else 0
+        entry.id.startsWith(CARD_BILL_ID) -> if (line.id.startsWith(CARD_BILL_ID)) 0 else -1
         entry.settlesRecurring -> NEAR_BILL_DAYS
         else -> NEAR_DAYS
     }

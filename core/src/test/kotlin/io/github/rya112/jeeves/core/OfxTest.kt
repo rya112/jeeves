@@ -32,7 +32,7 @@ class OfxTest {
 
     private fun line(text: String) = read(text).lines.single()
 
-    private fun problemOf(text: String) = assertThrows(OfxError::class.java) { read(text) }.problem
+    private fun problemOf(text: String) = assertThrows(StatementError::class.java) { read(text) }.problem
 
     @Test
     fun `reads the version without closing tags`() {
@@ -154,13 +154,18 @@ class OfxTest {
 
     @Test
     fun `refuses what is not a statement in reais`() {
-        assertEquals(OfxProblem.NOT_OFX, problemOf(""))
-        assertEquals(OfxProblem.NOT_OFX, problemOf("Data;Valor\n05/12/2026;-45,90"))
-        assertEquals(OfxProblem.NOT_OFX, problemOf(file(movement("abc"))))
-        assertEquals(OfxProblem.EMPTY, problemOf(file()))
-        assertEquals(OfxProblem.OTHER_CURRENCY, problemOf(file(movement("-1.00"), currency = "USD")))
-        assertEquals(OfxProblem.TOO_BIG, problemOf(file(*Array(5_001) { movement("-1.00", "$it") })))
-        assertEquals(OfxProblem.TOO_BIG, assertThrows(OfxError::class.java) { readStatement(ByteArray(5_000_001).inputStream()) }.problem)
+        assertEquals(StatementProblem.NOT_KNOWN, problemOf(""))
+        assertEquals(StatementProblem.NOT_KNOWN, problemOf("Data;Valor\n05/12/2026;-45,90"))
+        assertEquals(StatementProblem.NOT_KNOWN, problemOf(file(movement("abc"))))
+        assertEquals(StatementProblem.EMPTY, problemOf(file()))
+        assertEquals(StatementProblem.OTHER_CURRENCY, problemOf(file(movement("-1.00"), currency = "USD")))
+        assertEquals(StatementProblem.TOO_BIG, problemOf(file(*Array(5_001) { movement("-1.00", "$it") })))
+        assertEquals(
+            StatementProblem.TOO_BIG,
+            assertThrows(StatementError::class.java) {
+                readStatement(ByteArray(5_000_001).inputStream())
+            }.problem,
+        )
     }
 
     @Test
@@ -169,10 +174,10 @@ class OfxTest {
         for (size in good.indices) {
             try {
                 assertTrue(parseStatement(good.copyOf(size)).lines.isNotEmpty())
-            } catch (_: OfxError) {
+            } catch (_: StatementError) {
                 // Refused, as it should be.
             }
         }
-        assertEquals(OfxProblem.NOT_OFX, problemOf("<".repeat(100_000)))
+        assertEquals(StatementProblem.NOT_KNOWN, problemOf("<".repeat(100_000)))
     }
 }

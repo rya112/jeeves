@@ -5,10 +5,10 @@ import android.net.Uri
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import io.github.rya112.jeeves.core.OfxError
-import io.github.rya112.jeeves.core.OfxProblem
 import io.github.rya112.jeeves.core.PreviewLine
 import io.github.rya112.jeeves.core.Statement
+import io.github.rya112.jeeves.core.StatementError
+import io.github.rya112.jeeves.core.StatementProblem
 import io.github.rya112.jeeves.core.readStatement
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -16,7 +16,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.IOException
 
-/** Reads a bank statement and keeps what the person chose in it, until it is imported or given up. */
+/** Reads a bank statement or a card bill and keeps what the person chose in it, until it is imported or given up. */
 class ImportModel(
     private val files: ContentResolver,
     private val scope: CoroutineScope,
@@ -28,7 +28,7 @@ class ImportModel(
     var statement by mutableStateOf<Statement?>(null)
         private set
 
-    var problem by mutableStateOf<OfxProblem?>(null)
+    var problem by mutableStateOf<StatementProblem?>(null)
         private set
 
     /** What the person ticked or unticked, by the id of the movement. */
@@ -46,13 +46,13 @@ class ImportModel(
                         val input = files.openInputStream(place) ?: throw IOException("no input")
                         input.use(::readStatement)
                     }
-            } catch (e: OfxError) {
+            } catch (e: StatementError) {
                 problem = e.problem
             } catch (_: IOException) {
-                problem = OfxProblem.NOT_READ
+                problem = StatementProblem.NOT_READ
             } catch (_: SecurityException) {
                 // The app that keeps the file took the access back.
-                problem = OfxProblem.NOT_READ
+                problem = StatementProblem.NOT_READ
             } finally {
                 reading = false
             }

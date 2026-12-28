@@ -240,24 +240,39 @@ printf 'OFXHEADER:100\n<OFX><STMTRS><CURDEF>BRL<BANKACCTFROM><BANKID>999<ACCTID>
 adb push emulator/smoke.ofx "$statement" >/dev/null
 adb shell content call --uri content://media --method scan_file --arg "$statement" >/dev/null || true
 choose_statement() {
-  scroll_to '^Escolher arquivo$' && tap 'text="Escolher arquivo"' && wait_for '^smoke[.]ofx$' && tap 'text="smoke[.]ofx"'
+  scroll_to '^Escolher arquivo$' && tap 'text="Escolher arquivo"' && wait_for "^smoke[.]${1:-ofx}\$" && tap "text=\"smoke[.]${1:-ofx}\""
 }
-scroll_to '^Importar extrato do banco$' && tap 'text="Importar extrato do banco"' && choose_statement || fail "The statement could not be chosen."
+scroll_to '^Importar extrato ou fatura$' && tap 'text="Importar extrato ou fatura"' && choose_statement || fail "The statement could not be chosen."
 wait_for '^Importar 2 lançamentos$' || fail "The statement was not shown."
 finances | grep -q '"entries":\[\]' || fail "Something was stored before confirming."
 picture 16-statement
 tap 'text="Importar 2 lançamentos"' && wait_for '^2 lançamentos no app[.]$' && finances | grep -q '"cents":4590,"kind":"EXPENSE"' || fail "The statement was not imported."
 if finances | grep -q 998877; then fail "The number of the account was stored."; fi
-choose_statement && wait_for '^Nada novo neste extrato[.]$' && tap 'text="Fechar"' || fail "The same statement was offered twice."
+choose_statement && wait_for '^Nada novo neste arquivo[.]$' && tap 'text="Fechar"' || fail "The same statement was offered twice."
 scroll_to '^Desfazer$' && tap 'text="Desfazer"' && wait_for '^Desfazer esta importação' && tap 'text="Desfazer importação"' || fail "The import could not be undone."
 wait_for '^Importação desfeita[.]$' && finances | grep -q '"entries":\[\]' || fail "Undoing the import left something."
 echo "Statement: shown before it is stored, imported once, and undone."
+
+# The card bill of C6, made up too: the payment is left out, and nothing of the card is stored.
+card_bill="$(dirname "$backup_file")/smoke.csv"
+bill_day=$(adb shell date +%d/%m/%Y | tr -d '\r')
+printf '%s\n' 'Data de Compra;Nome no Cartão;Final do Cartão;Categoria;Descrição;Parcela;Valor (em US$);Cotação (em R$);Valor (em R$)' \
+  "$bill_day;SMOKE HOLDER;9876;Restaurante / Lanchonete / Bar;Smoke Diner;1/3;0;0;84.50" \
+  "$bill_day;SMOKE HOLDER;9876;-;PAGAMENTO RECEBIDO;Única;0;0;-500.00" > emulator/smoke.csv
+adb push emulator/smoke.csv "$card_bill" >/dev/null
+adb shell content call --uri content://media --method scan_file --arg "$card_bill" >/dev/null || true
+choose_statement csv && wait_for '^Importar 1 lançamento$' || fail "The card bill was not shown."
+picture 17-card-bill
+tap 'text="Importar 1 lançamento"' && wait_for '^1 lançamento no app[.]$' && finances | grep -q '"cents":8450,"kind":"EXPENSE","category":"eating_out"' || fail "The card bill was not imported."
+if finances | grep -qE 'SMOKE HOLDER|[^0-9a-f]9876[^0-9a-f]'; then fail "The card or its holder was stored."; fi
+scroll_to '^Desfazer$' && tap 'text="Desfazer"' && wait_for '^Desfazer esta importação' && tap 'text="Desfazer importação"' && wait_for '^Importação desfeita[.]$' || fail "The card bill could not be undone."
+echo "Card bill: purchases with their category, without the payment, and undone."
 adb shell am force-stop "$package"
 echo damaged | app_write no_backup/finances.json
 open_app
 tap 'text="Finanças"' && wait_for 'Não foi possível ler os seus dados' || fail "The damaged file was not reported."
 if grep -q 'Novo lançamento' emulator/text.txt; then fail "A new entry is offered over a damaged file."; fi
-picture 17-damaged
+picture 18-damaged
 [ "$(finances | tr -d '\r')" = damaged ] || fail "The damaged file was changed."
 app_sh 'rm no_backup/finances.json'
 tap 'text="Tentar de novo"' && wait_for 'Nenhum lançamento neste mês' || fail "Trying again did not read the file again."
@@ -301,7 +316,7 @@ if secure_window; then fail "The Today screen cannot be captured, as if it were 
 # This picture comes out black, as a protected window would; these tell which one it is.
 adb shell dumpsys window windows > emulator/windows.txt || true
 adb shell dumpsys SurfaceFlinger > emulator/surfaces.txt || true
-picture 18-today-bills
+picture 19-today-bills
 echo "Bills: counted on the Today screen, without Google and without names or amounts."
 
 # What a read of Google would have stored, with an event starting now.
@@ -323,16 +338,16 @@ PY
 open_app
 wait_for '^EmulatorEvent$' || fail "The stored event did not show up on the Today screen."
 wait_for 'Mostrando a leitura de' || fail "The failed read did not say that the stored one is showing."
-picture 19-today
+picture 20-today
 scroll_to '^LateTask$' || fail "The overdue task did not show up on the Today screen."
 tap 'text="Ver mais 2 tarefas"' || { scroll_to '^Ver mais 2 tarefas$' && tap 'text="Ver mais 2 tarefas"'; } || fail "The link to the other tasks did not show up."
 wait_for '^Atrasadas$' || fail "The Tasks screen did not show up."
-picture 20-tasks
+picture 21-tasks
 scroll_to '^TaskUndated$' || fail "The undated task did not show up."
 tap 'text="Ajustes"' && wait_for '1 de 1 aparece no app' || fail "Settings did not count the calendar."
-picture 21-settings
+picture 22-settings
 tap 'text="Calendários"' && wait_for '^Google vinculado\.$' && scroll_to '^Smoke$' || fail "The calendar did not show up in the list."
-picture 22-google
+picture 23-google
 tap 'text="Smoke"' && sleep 1
 app_sh 'cat no_backup/settings.json' | grep -q '"smoke":false' || fail "Turning a calendar off was not stored."
 tap 'text="Smoke"' && sleep 1
@@ -363,7 +378,7 @@ if grep -qE 'SecretBill|987,65' <<<"$notifications"; then fail "The summary show
 grep -q 'Sem leitura nova: dados de' <<<"$notifications" || fail "The summary did not say that the data is old."
 adb shell cmd statusbar expand-notifications
 sleep 2
-picture 23-notification
+picture 24-notification
 adb shell cmd statusbar collapse
 alarms() { adb shell dumpsys alarm | grep -c "$package/.ReminderReceiver" || true; }
 [ "$(alarms)" -gt 0 ] || fail "The next reminder was not scheduled."
@@ -385,7 +400,7 @@ adb shell wm dismiss-keyguard || true
 adb shell cmd uimode night yes
 open_app
 wait_for '^Vincular Google$|^Tarefas$' || fail "The app did not open after the restart."
-picture 24-dark
+picture 25-dark
 adb shell cmd uimode night no
 echo "After a restart, the reminder is scheduled again."
 if grep -q "FATAL EXCEPTION" <<<"$(adb logcat -d)"; then fail "Something crashed."; fi
@@ -399,7 +414,7 @@ open_app
 wait_for '^Vincular Google$' || fail "The first screen of the release APK did not show up."
 tap 'text="Vincular Google"' || fail "Button to link Google not found in the release APK."
 wait_for 'Resposta do Google: ' || fail "The release APK did not show the failure to link."
-picture 25-release
+picture 26-release
 if grep -q "FATAL EXCEPTION" <<<"$(adb logcat -d)"; then fail "The release APK crashed."; fi
 echo "Release APK: opens, tries to link and is not debuggable."
 

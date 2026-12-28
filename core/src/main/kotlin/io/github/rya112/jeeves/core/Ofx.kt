@@ -1,65 +1,20 @@
 package io.github.rya112.jeeves.core
 
-import java.io.InputStream
-import java.nio.ByteBuffer
-import java.nio.charset.CharacterCodingException
-import java.nio.charset.Charset
-import java.security.MessageDigest
-import java.text.Normalizer
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 
 // Reads the statement a bank exports as OFX: version 1 (SGML, where values have no closing tag) and
 // version 2 (XML). The file can be anything the person chose, so nothing in it is trusted.
 
-private const val MAX_OFX_BYTES = 5_000_000
-private const val MAX_LINES = 5_000
 private const val MAX_TAG = 40
-private const val MAX_TEXT = 60
 
-/** How the id of every movement starts. */
-internal const val STATEMENT_ID = "ofx-"
+/** Where the statement starts in the text, or -1 if it is not one. */
+internal fun ofxStart(text: String): Int = text.indexOf("<OFX", ignoreCase = true)
 
-enum class OfxProblem(
-    val message: String,
-) {
-    NOT_READ("Não foi possível ler o arquivo. Tente de novo ou escolha outro."),
-    NOT_OFX("Este arquivo não é um extrato OFX. Confira se escolheu o formato OFX ao exportar."),
-    TOO_BIG("O extrato é grande demais. Exporte um período menor."),
-    EMPTY("Não há movimentos neste extrato."),
-    OTHER_CURRENCY("Este extrato não está em reais."),
-}
-
-class OfxError(
-    val problem: OfxProblem,
-) : Exception(problem.message)
-
-/** One movement of the account. */
-data class StatementLine(
-    /** The same each time this movement is read, also from another file; the id of its entry. */
-    val id: String,
-    val day: LocalDate,
-    val cents: Long,
-    val kind: EntryKind,
-    val description: String,
-    /** From a card, and not from an account. */
-    val card: Boolean = false,
-)
-
-data class Statement(
-    val lines: List<StatementLine>,
-    /** Movements whose date or amount could not be understood. */
-    val unreadable: Int,
-)
-
-/** Reads the file the person chose, which can be anything of any size. Throws [OfxError]. */
-fun readStatement(input: InputStream): Statement = parseStatement(readUpTo(input, MAX_OFX_BYTES) ?: throw OfxError(OfxProblem.TOO_BIG))
-
-internal fun parseStatement(file: ByteArray): Statement {
-    val text = decode(file)
-    val start = text.indexOf("<OFX", ignoreCase = true)
-    if (start < 0) throw OfxError(OfxProblem.NOT_OFX)
-
+internal fun parseOfx(
+    text: String,
+    start: Int,
+): Statement {
     val found = mutableListOf<Movement>()
     var bank = ""
     var account = ""
@@ -69,7 +24,7 @@ internal fun parseStatement(file: ByteArray): Statement {
     fun close() {
         open?.let { found += Movement(bank, account, card, it) }
         open = null
-        if (found.size > MAX_LINES) throw OfxError(OfxProblem.TOO_BIG)
+        if (found.size > MAX_MOVEMENTS) throw StatementError(StatementProblem.TOO_BIG)
     }
     forEachTag(text, start) { tag, value ->
         val fields = open
@@ -104,12 +59,12 @@ internal fun parseStatement(file: ByteArray): Statement {
             }
 
             tag == "CURDEF" && !value.equals("BRL", ignoreCase = true) -> {
-                throw OfxError(OfxProblem.OTHER_CURRENCY)
+                throw StatementError(StatementProblem.OTHER_CURRENCY)
             }
         }
     }
     close()
-    if (found.isEmpty()) throw OfxError(OfxProblem.EMPTY)
+    if (found.isEmpty()) throw StatementError(StatementProblem.EMPTY)
 
     val repeated = HashMap<String, Int>()
     var unreadable = 0
@@ -131,7 +86,7 @@ internal fun parseStatement(file: ByteArray): Statement {
                     val key = movement.key(day, amount)
                     val times = repeated.merge(key, 1, Int::plus)
                     StatementLine(
-                        id = STATEMENT_ID + sha256("$key|$times").take(32),
+                        id = OFX_ID + sha256("$key|$times").take(32),
                         day = day,
                         cents = if (amount < 0) -amount else amount,
                         kind = if (amount < 0) EntryKind.EXPENSE else EntryKind.INCOME,
@@ -141,7 +96,7 @@ internal fun parseStatement(file: ByteArray): Statement {
                 }
             }
         }
-    if (lines.isEmpty()) throw OfxError(if (unreadable > 0) OfxProblem.NOT_OFX else OfxProblem.EMPTY)
+    if (lines.isEmpty()) throw StatementError(if (unreadable > 0) StatementProblem.NOT_KNOWN else StatementProblem.EMPTY)
     return Statement(lines, unreadable)
 }
 
@@ -167,7 +122,7 @@ private class Movement(
             .let { texts -> texts.filterIndexed { i, one -> texts.withIndex().none { (j, other) -> j != i && other.covers(one, j < i) } } }
             .joinToString(" ")
 
-    val description: String = text.take(MAX_TEXT).trim()
+    val description: String = text.take(MAX_DESCRIPTION).trim()
 
     /**
      * What tells this movement from the others: its content, and not the bank's id (FITID), because some
@@ -185,26 +140,6 @@ private class Movement(
         isFirst: Boolean,
     ): Boolean = contains(other, ignoreCase = true) && (length > other.length || isFirst)
 }
-
-/** To compare texts: in capitals, without accents or repeated spaces. */
-internal fun comparable(text: String): String =
-    Normalizer
-        .normalize(text, Normalizer.Form.NFD)
-        .replace(Regex("\\p{Mn}+"), "")
-        .uppercase()
-        .replace(Regex("\\s+"), " ")
-        .trim()
-
-/** UTF-8 or, if it is not that, Windows-1252: what the header says is often wrong. */
-private fun decode(file: ByteArray): String =
-    try {
-        Charsets.UTF_8
-            .newDecoder()
-            .decode(ByteBuffer.wrap(file))
-            .toString()
-    } catch (_: CharacterCodingException) {
-        String(file, Charset.forName("windows-1252"))
-    }
 
 /** Each tag, in capitals, with the text right after it. A "<" that starts no tag is text. */
 private fun forEachTag(
@@ -266,6 +201,3 @@ internal fun centsOf(text: String): Long? {
     val cents = (groups.joinToString("") + decimals.padEnd(2, '0')).toLongOrNull()?.takeIf { it <= MAX_CENTS } ?: return null
     return if (sign == "-") -cents else cents
 }
-
-private fun sha256(text: String): String =
-    MessageDigest.getInstance("SHA-256").digest(text.encodeToByteArray()).joinToString("") { "%02x".format(it) }

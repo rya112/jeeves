@@ -123,7 +123,7 @@ fun FinancesScreen(
     Section("Lançamentos") {
         if (shown.entries.isEmpty()) Hint("Nenhum lançamento neste mês.")
         for (entry in shown.entries) EntryRow(entry, today, hidden) { edit(entry) }
-        LinkText("Importar extrato do banco", Modifier.fillMaxWidth(), onClick = openImport)
+        LinkText("Importar extrato ou fatura", Modifier.fillMaxWidth(), onClick = openImport)
     }
     val backup = backupStatus(model.settings.backup, !model.finances.isEmpty, today)
     Section("Backup") {
