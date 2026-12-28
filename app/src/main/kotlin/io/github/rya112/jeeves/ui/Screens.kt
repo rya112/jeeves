@@ -67,6 +67,7 @@ enum class Screen {
     RECURRING,
     RECURRING_ITEM,
     LIMIT,
+    IMPORT,
     BACKUP,
     SETTINGS,
     GOOGLE,
@@ -89,7 +90,7 @@ private fun tabOf(screen: Screen): Tab =
     when (screen) {
         Screen.TODAY -> Tab.TODAY
         Screen.TASKS -> Tab.TASKS
-        Screen.FINANCES, Screen.ENTRY, Screen.RECURRING, Screen.RECURRING_ITEM, Screen.LIMIT, Screen.BACKUP -> Tab.FINANCES
+        Screen.FINANCES, Screen.ENTRY, Screen.RECURRING, Screen.RECURRING_ITEM, Screen.LIMIT, Screen.IMPORT, Screen.BACKUP -> Tab.FINANCES
         Screen.SETTINGS, Screen.GOOGLE, Screen.REMINDERS -> Tab.SETTINGS
     }
 
@@ -123,6 +124,7 @@ fun JeevesScreens(
         if (request == null) action() else confirm.launch(request)
     }
     val chooseBackup = rememberBackupPickers(model)
+    val chooseStatement = rememberStatementPicker(model)
     val finances = tabOf(screen) == Tab.FINANCES
     val locked = finances && model.lock.closed
     HideFromCaptures(finances && model.settings.finances.protect)
@@ -181,6 +183,7 @@ fun JeevesScreens(
                                 add = { open(Screen.ENTRY, UUID.randomUUID().toString()) },
                                 edit = { open(Screen.ENTRY, it.id) },
                                 openRecurring = { go(Screen.RECURRING) },
+                                openImport = { go(Screen.IMPORT) },
                                 openBackup = { go(Screen.BACKUP) },
                             )
                         }
@@ -222,6 +225,10 @@ fun JeevesScreens(
                         drafts.SaveableStateProvider(openId) {
                             Page { LimitScreen(model, openId, close = { go(Screen.RECURRING) }) }
                         }
+                    }
+
+                    Screen.IMPORT -> {
+                        Page { ImportScreen(model, chooseStatement, close = { go(Screen.FINANCES) }) }
                     }
 
                     Screen.BACKUP -> {

@@ -144,15 +144,24 @@ private fun cipher(
 
 /** Reads the file the person chose, which can be anything of any size. Throws [BackupError]. */
 fun readBackup(input: InputStream): ByteArray {
+    val file = readUpTo(input, MAX_BACKUP_BYTES) ?: throw BackupError(BackupProblem.NOT_A_BACKUP)
+    return file.also(::checkBackup)
+}
+
+/** `null` if there is more than that. */
+internal fun readUpTo(
+    input: InputStream,
+    maxBytes: Int,
+): ByteArray? {
     val file = ByteArrayOutputStream()
     val part = ByteArray(64 * 1024)
     while (true) {
         val size = input.read(part)
         if (size < 0) break
         file.write(part, 0, size)
-        if (file.size() > MAX_BACKUP_BYTES) throw BackupError(BackupProblem.NOT_A_BACKUP)
+        if (file.size() > maxBytes) return null
     }
-    return file.toByteArray().also(::checkBackup)
+    return file.toByteArray()
 }
 
 /** "Backup de 28/12/2026, com 34 lançamentos, de 01/11/2026 a 28/12/2026." */

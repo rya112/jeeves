@@ -1,7 +1,5 @@
 # Finanças
 
-> Em construção ([#3](https://github.com/rya112/jeeves/issues/3)): ainda falta a importação de extrato.
-
 A aba **Finanças** guarda o que a pessoa gasta e recebe. Ela funciona sem o Google vinculado, sem internet e sem configurar nada.
 
 ## Lançar
@@ -40,6 +38,26 @@ Também opcionais. Em **Renda, contas fixas e limites**, toque em uma categoria 
 - acima dele, "Passou R$ 50,00 do limite".
 
 O limite vale do mês em que foi definido em diante, até ser mudado ou tirado; os meses anteriores ficam como estavam. Contas fixas só contam no limite da categoria depois de pagas. O app não impede nenhum lançamento.
+
+## Importar o extrato do banco
+
+Em vez de lançar tudo à mão, dá para trazer o extrato da conta em **OFX**, um formato comum a vários bancos.
+
+1. No site do banco, exporte o extrato em OFX e deixe o arquivo onde o celular alcance, no Google Drive por exemplo.
+2. Em Finanças, toque em **Importar extrato do banco** e escolha o arquivo.
+3. Confira a lista, desmarque o que não é gasto nem receita e toque em **Importar**.
+
+- **Nada é gravado antes de confirmar**, e o app não pede a senha do banco nem envia o arquivo.
+- **Importar de novo não duplica.** O app reconhece o que já entrou pela conta, data, valor e descrição, e lembra o que você deixou de fora. Os períodos podem se sobrepor.
+- **Possíveis repetidos vêm desmarcados:** um lançamento de mesmo valor até 3 dias antes ou depois, um movimento já importado com a mesma data e o mesmo valor, mas outro texto, ou uma conta fixa de mesmo valor até 5 dias do vencimento. Se for uma conta fixa em aberto, marque-a como paga em vez de importar.
+- **Investimentos e resgates** (CDB, aplicação) também vêm desmarcados: o dinheiro só mudou de lugar.
+- **Pagamento de fatura** vem marcado, com um aviso. Se você lança as compras do cartão uma a uma, desmarque-o.
+- **Categoria:** repete a última usada para a mesma descrição. Sem uma anterior, entra em "Outros gastos" ou "Outras receitas", e dá para mudar em cada lançamento.
+- **Desfazer:** na mesma tela, apaga o que a última importação trouxe, também o que foi mudado depois.
+
+**C6 Bank:** o extrato da conta sai em OFX, pelo Web Banking. O banco muda o identificador de cada movimento (FITID) a cada exportação e, às vezes, também o texto; por isso o app não usa o FITID. A fatura do cartão sai em PDF, XLS ou CSV, que o app ainda não lê.
+
+O arquivo pode ter até 5 MB e 5.000 movimentos, em reais.
 
 ## Proteção
 
@@ -80,4 +98,4 @@ O backup é um arquivo cifrado com uma senha que só a pessoa sabe. Ele fica ond
 - **O backup é manual:** o que foi lançado depois do último se perde com o celular ou ao desinstalar o app.
 - As categorias são fixas, e só há reais.
 
-Como o arquivo é protegido contra perda está em [arquitetura](architecture.md#dados-próprios). As regras ficam em `core` (`Finance.kt`, `Money.kt`, `Recurring.kt`, `Limits.kt` e `Backup.kt`); as telas, em `FinancesScreen.kt`, `EntryScreen.kt`, `RecurringScreens.kt`, `BackupScreen.kt` e `LockScreen.kt`. A cifra está em [segurança](security.md#o-backup-das-finanças).
+Como o arquivo é protegido contra perda está em [arquitetura](architecture.md#dados-próprios). As regras ficam em `core` (`Finance.kt`, `Money.kt`, `Recurring.kt`, `Limits.kt`, `Ofx.kt`, `Import.kt` e `Backup.kt`); as telas, em `FinancesScreen.kt`, `EntryScreen.kt`, `RecurringScreens.kt`, `ImportScreen.kt`, `BackupScreen.kt` e `LockScreen.kt`. A cifra está em [segurança](security.md#o-backup-das-finanças).

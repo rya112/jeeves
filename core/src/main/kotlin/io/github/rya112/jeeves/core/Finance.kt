@@ -1,6 +1,7 @@
 package io.github.rya112.jeeves.core
 
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.add
 import kotlinx.serialization.json.addJsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -46,9 +47,11 @@ data class Finances(
     val entries: List<Entry> = emptyList(),
     val recurring: List<Recurring> = emptyList(),
     val limits: List<Limit> = emptyList(),
+    /** The statements imported, the last one at the end. */
+    val imports: List<StatementImport> = emptyList(),
 ) {
     val isEmpty: Boolean
-        get() = entries.isEmpty() && recurring.isEmpty() && limits.isEmpty()
+        get() = entries.isEmpty() && recurring.isEmpty() && limits.isEmpty() && imports.isEmpty()
 
     /** Adds the entry, or replaces the one with the same id. */
     fun with(entry: Entry): Finances = copy(entries = entries.with(entry) { it.id })
@@ -96,9 +99,9 @@ sealed interface StoredFinances {
 
 /**
  * Any change to the format, even a new field, needs a new version: older apps then refuse the file.
- * 1: the entries. 2: also the recurring items. 3: also the limits.
+ * 1: the entries. 2: also the recurring items. 3: also the limits. 4: also the imports.
  */
-private const val FORMAT_VERSION = 3L
+private const val FORMAT_VERSION = 4L
 
 internal fun financesToJson(
     finances: Finances,
@@ -142,6 +145,16 @@ internal fun financesToJson(
                 }
             }
         }
+        if (version < 4) return@buildJsonObject
+        putJsonArray("imports") {
+            for (i in finances.imports) {
+                addJsonObject {
+                    put("day", i.day.toString())
+                    putJsonArray("added") { i.added.forEach(::add) }
+                    putJsonArray("skipped") { i.skipped.forEach(::add) }
+                }
+            }
+        }
     }
 
 internal fun parseFinances(text: String): StoredFinances =
@@ -156,6 +169,10 @@ internal fun parseFinances(stored: JsonObject): StoredFinances {
             entries = stored.objects("entries").map { parseEntry(it) ?: return unreadable },
             recurring = stored.objects("recurring").map { parseRecurring(it) ?: return unreadable },
             limits = stored.objects("limits").map { parseLimit(it) ?: return unreadable },
+            imports =
+                stored.objects("imports").map {
+                    StatementImport(it.date("day") ?: return unreadable, it.texts("added"), it.texts("skipped"))
+                },
         )
     // Writing it again must give the same content: otherwise something in the file was not understood.
     val complete =

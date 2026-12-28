@@ -6,7 +6,7 @@ O que o Jeeves protege, como, e o que fica de fora. Para avisar sobre uma falha,
 
 - **O acesso à conta Google** (o token). O mais importante, e limitado: as três permissões são só de leitura.
 - **A última leitura**: títulos e horários dos eventos, títulos e datas das tarefas e nomes dos calendários.
-- **Os dados de finanças** (em construção): valores, datas, categorias, descrições, renda, contas fixas e limites. Não podem ser relidos de outro lugar, então perdê-los também é um risco ([como são guardados](architecture.md#dados-próprios)).
+- **Os dados de finanças**: valores, datas, categorias, descrições, renda, contas fixas e limites. Não podem ser relidos de outro lugar, então perdê-los também é um risco ([como são guardados](architecture.md#dados-próprios)).
 - **O próprio app**: que o APK instalado seja o que saiu deste código.
 
 ## O acesso ao Google
@@ -39,6 +39,14 @@ O que isso **não** cobre:
 - Sem bloqueio de tela no celular, a aba fica aberta, e o app avisa.
 - Uma foto da tela tirada com outro aparelho.
 - A tela Hoje e os avisos ficam fora do bloqueio. Eles dizem quantas contas vencem ou estão atrasadas, nunca nomes nem valores.
+
+## O extrato importado
+
+- O app só alcança o arquivo que a pessoa escolhe no seletor do Android. Ele é lido na memória, não é copiado nem enviado.
+- O arquivo pode conter qualquer coisa: o leitor limita o tamanho e a quantidade de movimentos e recusa o que não entende.
+- **O número da conta não é guardado** nem vai para log. Se aparecer na descrição de um movimento, é retirado. Para reconhecer repetidos, fica só um código que não permite descobri-lo.
+- As descrições do banco são guardadas como vieram, e podem trazer nomes de outras pessoas.
+- O arquivo original continua onde foi salvo, sem cifra. Apague-o depois de importar.
 
 ## O backup das finanças
 
