@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Test
 import java.io.InputStream
+import java.time.YearMonth
 
 private const val PASSWORD = "uma frase só minha"
 
@@ -21,7 +22,8 @@ private const val MADE_ELSEWHERE =
 class BackupTest {
     private val lunch = Entry("1", day("2026-12-09"), 3_290, EntryKind.EXPENSE, "groceries", "Pão")
     private val salary = Entry("2", day("2026-11-05"), 500_000, EntryKind.INCOME, "salary")
-    private val backup = Backup(day("2026-12-28"), listOf(lunch, salary))
+    private val rent = Recurring("3", "Aluguel", 150_000, 5, EntryKind.EXPENSE, "home", YearMonth.of(2026, 12))
+    private val backup = Backup(day("2026-12-28"), Finances(listOf(lunch, salary), listOf(rent)))
 
     private fun problemOf(action: () -> Unit): BackupProblem = assertThrows(BackupError::class.java, action).problem
 
@@ -32,7 +34,7 @@ class BackupTest {
         for (wrong in listOf("", "uma frase só minhA", "$PASSWORD ")) {
             assertEquals(BackupProblem.WRONG_PASSWORD, problemOf { openBackup(file, wrong) })
         }
-        val empty = Backup(day("2026-12-28"), emptyList())
+        val empty = Backup(day("2026-12-28"), Finances())
         assertEquals(empty, openBackup(sealBackup(empty, PASSWORD, FEW), PASSWORD))
     }
 
@@ -68,12 +70,12 @@ class BackupTest {
     @Test
     fun `the first version of the format stays readable`() {
         val file = MADE_ELSEWHERE.chunked(2).map { it.toInt(16).toByte() }.toByteArray()
-        assertEquals(Backup(day("2026-12-28"), listOf(lunch)), openBackup(file, "Senha de teste ção"))
+        assertEquals(Backup(day("2026-12-28"), Finances(listOf(lunch))), openBackup(file, "Senha de teste ção"))
     }
 
     @Test
     fun `any changed or missing byte is noticed`() {
-        val file = sealBackup(Backup(day("2026-12-28"), emptyList()), PASSWORD, FEW)
+        val file = sealBackup(Backup(day("2026-12-28"), Finances()), PASSWORD, FEW)
         for (i in file.indices) {
             // The lowest bit, so that a changed number of iterations stays quick.
             val changed = file.copyOf().also { it[i] = (it[i].toInt() xor 1).toByte() }
@@ -112,12 +114,15 @@ class BackupTest {
 
     @Test
     fun `sums up what is in it`() {
-        assertEquals("Backup de 28/12/2026, com 2 lançamentos, de 05/11/2026 a 09/12/2026.", backup.summary())
+        assertEquals(
+            "Backup de 28/12/2026, com 2 lançamentos, de 05/11/2026 a 09/12/2026. Inclui a renda e as contas fixas.",
+            backup.summary(),
+        )
         assertEquals(
             "Backup de 28/12/2026, com 1 lançamento, de 09/12/2026 a 09/12/2026.",
-            backup.copy(entries = listOf(lunch)).summary(),
+            backup.copy(finances = Finances(listOf(lunch))).summary(),
         )
-        assertEquals("Backup de 28/12/2026, com 0 lançamentos.", backup.copy(entries = emptyList()).summary())
+        assertEquals("Backup de 28/12/2026, com 0 lançamentos.", backup.copy(finances = Finances()).summary())
     }
 
     @Test

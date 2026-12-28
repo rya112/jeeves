@@ -7,6 +7,7 @@
 # 4. without Google, an entry is added in Finances, changed and deleted; it survives closing the app,
 #    a backup is made, everything is deleted and restored from it, and a damaged file is reported and
 #    left as it is;
+#    what is left counts the income and the bills, and a bill is paid once and can be undone;
 #    the tab opens only with the phone's PIN, and closes again when leaving the app;
 # 5. with a read of Google stored by the test, every screen shows it, also when a new read fails
 #    and after closing and reopening the app;
@@ -206,12 +207,28 @@ scroll_to '^Apagar$' && tap 'text="Apagar"' && wait_for '^Apagar este lançament
 picture 12-delete
 tap 'text="Apagar lançamento"' && wait_for 'Nenhum lançamento neste mês' || fail "The entry was not deleted."
 finances | grep -q '"entries":\[\]' || fail "The deleted entry is still stored."
+
+# Income and a fixed bill: what is left counts both, and paying the bill makes one entry, which can be undone.
+fill() { hide_keyboard; scroll_to "$1" && tap "text=\"$1\"" && sleep 1 && adb shell input text "$2" && sleep 1 && hide_keyboard; }
+zero='R[^"]*0,00'
+tap 'text="Informar renda e contas fixas"' && wait_for '^[+] Nova renda$' && tap 'text="[+] Nova renda"' && wait_for '^Nome$' || fail "The form for the income did not open."
+fill "$zero" 500000 && fill 'Dia em que entra[^"]*' 5 && scroll_to '^Salvar$' && tap 'text="Salvar"' && wait_for '^Todo dia 5$' || fail "The income was not saved."
+scroll_to '^[+] Nova conta fixa$' && tap 'text="[+] Nova conta fixa"' && wait_for '^Conta fixa$' || fail "The form for the bill did not open."
+fill Nome Aluguel && fill "$zero" 150000 && fill 'Dia do vencimento[^"]*' 31 || fail "The bill could not be filled in."
+picture 13-bill
+scroll_to '^Salvar$' && tap 'text="Salvar"' && wait_for '^Todo dia 31$' || fail "The bill was not saved."
+adb shell input keyevent BACK
+wait_for '^R.+3[.]500,00$' || fail "What is left is not the income minus the bill."
+picture 14-summary
+paid() { finances | grep -o '"description":"Aluguel"' | wc -l; }
+scroll_to '^Aluguel$' && tap 'text="Aluguel"' && wait_for '^Paga$' && [ "$(paid)" -eq 1 ] || fail "Paying the bill did not add one entry."
+tap 'text="Paga"' && wait_for '^Vence ' && [ "$(paid)" -eq 0 ] || fail "Paying the bill could not be undone."
 adb shell am force-stop "$package"
 echo damaged | app_write no_backup/finances.json
 open_app
 tap 'text="Finanças"' && wait_for 'Não foi possível ler os seus dados' || fail "The damaged file was not reported."
 if grep -q 'Novo lançamento' emulator/text.txt; then fail "A new entry is offered over a damaged file."; fi
-picture 13-damaged
+picture 15-damaged
 [ "$(finances | tr -d '\r')" = damaged ] || fail "The damaged file was changed."
 app_sh 'rm no_backup/finances.json'
 tap 'text="Tentar de novo"' && wait_for 'Nenhum lançamento neste mês' || fail "Trying again did not read the file again."
@@ -239,7 +256,7 @@ if grep -q '0,55' emulator/text.txt; then fail "The entry shows behind the lock.
 tap 'text="Desbloquear"' && wait_for '^Finanças do Jeeves$' && type_pin && wait_for '0,55$' || fail "What was being typed was lost."
 adb shell locksettings clear --old 1234 >/dev/null
 echo "Lock: opens only with the PIN, closes when leaving, and keeps what was being typed."
-echo "Finances: adds, changes and deletes without Google, and leaves a damaged file alone."
+echo "Finances: adds, changes and deletes without Google, counts income and bills, and leaves a damaged file alone."
 
 # What a read of Google would have stored, with an event starting now.
 adb shell am force-stop "$package"
@@ -260,16 +277,16 @@ PY
 open_app
 wait_for '^EmulatorEvent$' || fail "The stored event did not show up on the Today screen."
 wait_for 'Mostrando a leitura de' || fail "The failed read did not say that the stored one is showing."
-picture 14-today
+picture 16-today
 scroll_to '^LateTask$' || fail "The overdue task did not show up on the Today screen."
 tap 'text="Ver mais 2 tarefas"' || { scroll_to '^Ver mais 2 tarefas$' && tap 'text="Ver mais 2 tarefas"'; } || fail "The link to the other tasks did not show up."
 wait_for '^Atrasadas$' || fail "The Tasks screen did not show up."
-picture 15-tasks
+picture 17-tasks
 scroll_to '^TaskUndated$' || fail "The undated task did not show up."
 tap 'text="Ajustes"' && wait_for '1 de 1 aparece no app' || fail "Settings did not count the calendar."
-picture 16-settings
+picture 18-settings
 tap 'text="Calendários"' && wait_for '^Google vinculado\.$' && scroll_to '^Smoke$' || fail "The calendar did not show up in the list."
-picture 17-google
+picture 19-google
 tap 'text="Smoke"' && sleep 1
 app_sh 'cat no_backup/settings.json' | grep -q '"smoke":false' || fail "Turning a calendar off was not stored."
 tap 'text="Smoke"' && sleep 1
@@ -298,7 +315,7 @@ $delivered || fail "The $summary_time summary did not arrive with the event."
 grep -q 'Sem leitura nova: dados de' <<<"$notifications" || fail "The summary did not say that the data is old."
 adb shell cmd statusbar expand-notifications
 sleep 2
-picture 18-notification
+picture 20-notification
 adb shell cmd statusbar collapse
 alarms() { adb shell dumpsys alarm | grep -c "$package/.ReminderReceiver" || true; }
 [ "$(alarms)" -gt 0 ] || fail "The next reminder was not scheduled."
@@ -320,7 +337,7 @@ adb shell wm dismiss-keyguard || true
 adb shell cmd uimode night yes
 open_app
 wait_for '^Vincular Google$|^Tarefas$' || fail "The app did not open after the restart."
-picture 19-dark
+picture 21-dark
 adb shell cmd uimode night no
 echo "After a restart, the reminder is scheduled again."
 if grep -q "FATAL EXCEPTION" <<<"$(adb logcat -d)"; then fail "Something crashed."; fi
@@ -334,7 +351,7 @@ open_app
 wait_for '^Vincular Google$' || fail "The first screen of the release APK did not show up."
 tap 'text="Vincular Google"' || fail "Button to link Google not found in the release APK."
 wait_for 'Resposta do Google: ' || fail "The release APK did not show the failure to link."
-picture 20-release
+picture 22-release
 if grep -q "FATAL EXCEPTION" <<<"$(adb logcat -d)"; then fail "The release APK crashed."; fi
 echo "Release APK: opens, tries to link and is not debuggable."
 

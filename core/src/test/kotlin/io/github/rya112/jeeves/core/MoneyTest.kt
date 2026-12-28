@@ -26,6 +26,7 @@ class MoneyTest {
                 MAX_CENTS to "999.999.999,99",
             )
         for ((cents, text) in expected) assertEquals("R$\u00A0$text", formatCents(cents))
+        assertEquals("-R$\u00A050,10", formatCents(-5_010))
     }
 
     @Test

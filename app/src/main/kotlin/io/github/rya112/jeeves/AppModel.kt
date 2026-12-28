@@ -14,7 +14,9 @@ import io.github.rya112.jeeves.core.FailureReason
 import io.github.rya112.jeeves.core.FinanceError
 import io.github.rya112.jeeves.core.FinanceProblem
 import io.github.rya112.jeeves.core.FinanceSettings
+import io.github.rya112.jeeves.core.Finances
 import io.github.rya112.jeeves.core.GoogleError
+import io.github.rya112.jeeves.core.Recurring
 import io.github.rya112.jeeves.core.Reminder
 import io.github.rya112.jeeves.core.ReminderSettings
 import io.github.rya112.jeeves.core.ReminderTime
@@ -22,8 +24,7 @@ import io.github.rya112.jeeves.core.Settings
 import io.github.rya112.jeeves.core.StoredFinances
 import io.github.rya112.jeeves.core.StoredGoogle
 import io.github.rya112.jeeves.core.composeReminder
-import io.github.rya112.jeeves.core.with
-import io.github.rya112.jeeves.core.without
+import io.github.rya112.jeeves.core.settle
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -33,7 +34,9 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.IOException
 import java.time.Instant
+import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.YearMonth
 import java.time.ZoneId
 import java.time.temporal.ChronoUnit
 
@@ -76,7 +79,7 @@ class AppModel(
         private set
 
     /** The money records that are stored; one that could not be saved is not here. */
-    var entries by mutableStateOf(emptyList<Entry>())
+    var finances by mutableStateOf(Finances())
         private set
 
     /** Why the money records could not be read, or why the last change was not saved. */
@@ -102,7 +105,7 @@ class AppModel(
 
     fun loadFinances() {
         val stored = store.finances.load()
-        entries = (stored as? StoredFinances.Loaded)?.entries.orEmpty()
+        finances = (stored as? StoredFinances.Loaded)?.finances ?: Finances()
         financeProblem = (stored as? StoredFinances.Refused)?.problem
         financesRefused = stored is StoredFinances.Refused
     }
@@ -227,28 +230,42 @@ class AppModel(
     }
 
     /** Adds or replaces; `false` if it was not saved, with the reason in [financeProblem]. */
-    fun saveEntry(entry: Entry): Boolean = changeEntries { it.with(entry) }
+    fun saveEntry(entry: Entry): Boolean = changeRecords { it.with(entry) }
 
-    fun deleteEntry(id: String): Boolean = changeEntries { it.without(id) }
+    fun deleteEntry(id: String): Boolean = changeRecords { it.withoutEntry(id) }
 
-    private fun changeEntries(changeIn: (List<Entry>) -> List<Entry>): Boolean =
+    fun saveRecurring(item: Recurring): Boolean = changeRecords { it.with(item) }
+
+    fun deleteRecurring(id: String): Boolean = changeRecords { it.withoutRecurring(id) }
+
+    /** Marks a bill as paid, or income as received, in that month; or takes that back. */
+    fun settle(
+        item: Recurring,
+        month: YearMonth,
+        settled: Boolean,
+    ): Boolean =
+        changeRecords {
+            if (settled) it.settle(item, month, LocalDate.now()) else it.withoutEntry(item.entryId(month))
+        }
+
+    private fun changeRecords(changeIn: (Finances) -> Finances): Boolean =
         changeFinances {
-            entries = store.finances.update(changeIn)
+            finances = store.finances.update(changeIn)
             change(settings.copy(backup = settings.backup.changed(LocalDateTime.now().toLocalDate())))
         }
 
     /** Puts what is in the backup in the place of what is stored; `false` if it was not possible. */
     fun restore(backup: Backup): Boolean =
         changeFinances {
-            store.finances.replace(backup.entries)
-            entries = backup.entries
+            store.finances.replace(backup.finances)
+            finances = backup.finances
             change(settings.copy(backup = BackupRecord(last = backup.created)))
         }
 
     fun deleteFinances(): Boolean =
         changeFinances {
             store.finances.delete()
-            entries = emptyList()
+            finances = Finances()
             change(settings.copy(backup = BackupRecord()))
         }
 

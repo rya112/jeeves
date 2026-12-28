@@ -46,8 +46,9 @@ fun entriesOfMonth(
     return MonthEntries(ofMonth.reversed().sortedByDescending { it.day }, total(EntryKind.EXPENSE), total(EntryKind.INCOME))
 }
 
-/** "R$ 1.234,56", with a space that does not break the line. */
+/** "R$ 1.234,56", with a space that does not break the line; "-R$ 1,00" below zero. */
 fun formatCents(cents: Long): String {
+    if (cents < 0) return "-" + formatCents(-cents)
     val reais = (cents / 100).toString()
     val grouped =
         reais
