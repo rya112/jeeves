@@ -26,22 +26,25 @@ import io.github.rya112.jeeves.core.EntryKind
 import io.github.rya112.jeeves.core.Recurring
 import io.github.rya112.jeeves.core.categoriesOf
 import io.github.rya112.jeeves.core.formatCents
+import io.github.rya112.jeeves.core.limitOf
 import io.github.rya112.jeeves.core.monthLabel
 import java.time.YearMonth
 
+const val PLAN_TITLE = "Renda, contas fixas e limites"
 private const val MAX_NAME = 40
 
-/** The income and the bills that come back every month. All of it is optional. */
+/** The income, the bills that come back every month and the limits. All of it is optional. */
 @Composable
 fun RecurringScreen(
     model: AppModel,
     add: (EntryKind) -> Unit,
     edit: (Recurring) -> Unit,
+    editLimit: (Category) -> Unit,
     close: () -> Unit,
 ) {
     LinkText("← Finanças", color = MaterialTheme.colorScheme.onSurfaceVariant, onClick = close)
-    Title("Renda e contas fixas")
-    Text("Com a renda, o Jeeves mostra quanto resta no mês. Com as contas, ele já desconta o que falta pagar.")
+    Title(PLAN_TITLE)
+    Text("Tudo é opcional. Com a renda, o Jeeves mostra quanto resta no mês. Com as contas, ele já desconta o que falta pagar.")
     val hidden = model.settings.finances.hideAmounts
     for (kind in listOf(EntryKind.INCOME, EntryKind.EXPENSE)) {
         val income = kind == EntryKind.INCOME
@@ -60,6 +63,42 @@ fun RecurringScreen(
             SecondaryButton(if (income) "+ Nova renda" else "+ Nova conta fixa", Modifier.fillMaxWidth()) { add(kind) }
         }
     }
+    Section("Limites por mês") {
+        Hint("O Jeeves avisa na aba quando o gasto da categoria chega perto do limite ou passa dele.")
+        for (category in categoriesOf(EntryKind.EXPENSE)) {
+            val limit = model.finances.limitOf(category.id, YearMonth.from(model.now))
+            ListRow(Modifier.clickable(onClickLabel = "Mudar limite", role = Role.Button) { editLimit(category) }) {
+                Text(category.label, Modifier.weight(1f))
+                if (limit == null) Hint("Sem limite") else Amount(limit, hidden)
+            }
+        }
+    }
+}
+
+/** The most to spend a month in one category. */
+@Composable
+fun LimitScreen(
+    model: AppModel,
+    id: String,
+    close: () -> Unit,
+) {
+    val category = Category.entries.find { it.id == id } ?: return
+    val stored = remember(id) { model.finances.limitOf(id, YearMonth.from(model.now)) }
+    var cents by rememberSaveable { mutableStateOf(stored ?: 0L) }
+    var failed by rememberSaveable { mutableStateOf(false) }
+    val save = { limit: Long? ->
+        failed = !model.saveLimit(id, limit)
+        if (!failed) close()
+    }
+    LinkText("← $PLAN_TITLE", color = MaterialTheme.colorScheme.onSurfaceVariant, onClick = close)
+    Title("Limite: ${category.label}")
+    AmountField(cents, focus = stored == null) { cents = it }
+    Hint("Vale deste mês em diante, até você mudar. Os meses anteriores ficam como estavam.")
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        PrimaryButton("Salvar", enabled = cents > 0) { save(cents) }
+        if (stored != null) SecondaryButton("Tirar o limite", Modifier.fillMaxWidth()) { save(null) }
+    }
+    if (failed) model.financeProblem?.let { Problem(it.message) }
 }
 
 /** Adds a bill or income, or changes the stored one with this id. */
@@ -81,7 +120,7 @@ fun RecurringItemScreen(
     var from by rememberSaveable { mutableStateOf(stored?.from ?: thisMonth) }
     var failed by rememberSaveable { mutableStateOf(false) }
 
-    LinkText("← Renda e contas fixas", color = MaterialTheme.colorScheme.onSurfaceVariant, onClick = close)
+    LinkText("← $PLAN_TITLE", color = MaterialTheme.colorScheme.onSurfaceVariant, onClick = close)
     Title(if (income) "Renda" else "Conta fixa")
     OutlinedTextField(
         value = name,

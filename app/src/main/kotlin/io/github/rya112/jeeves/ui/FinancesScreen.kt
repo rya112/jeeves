@@ -10,6 +10,7 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -21,6 +22,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -30,12 +32,15 @@ import androidx.compose.ui.unit.dp
 import io.github.rya112.jeeves.AppModel
 import io.github.rya112.jeeves.core.Entry
 import io.github.rya112.jeeves.core.EntryKind
+import io.github.rya112.jeeves.core.LimitState
+import io.github.rya112.jeeves.core.LimitUse
 import io.github.rya112.jeeves.core.MonthItem
 import io.github.rya112.jeeves.core.backupStatus
 import io.github.rya112.jeeves.core.categoryLabel
 import io.github.rya112.jeeves.core.dateLabel
 import io.github.rya112.jeeves.core.entriesOfMonth
 import io.github.rya112.jeeves.core.formatCents
+import io.github.rya112.jeeves.core.limitsOfMonth
 import io.github.rya112.jeeves.core.monthLabel
 import io.github.rya112.jeeves.core.monthSummary
 import io.github.rya112.jeeves.core.status
@@ -90,7 +95,7 @@ fun FinancesScreen(
             }
         }
         LinkText(
-            if (model.finances.recurring.isEmpty()) "Informar renda e contas fixas" else "Mudar renda e contas fixas",
+            PLAN_TITLE,
             Modifier.fillMaxWidth(),
             onClick = openRecurring,
         )
@@ -98,6 +103,12 @@ fun FinancesScreen(
     var failed by remember { mutableStateOf(false) }
     if (failed) model.financeProblem?.let { Problem(it.message) }
     val settle = { item: MonthItem, settled: Boolean -> failed = !model.settle(item.recurring, month, settled) }
+    val limits = remember(model.finances, month) { limitsOfMonth(model.finances, month) }
+    if (limits.isNotEmpty()) {
+        Section("Limites") {
+            for (limit in limits) LimitRow(limit, hidden)
+        }
+    }
     if (summary.bills.isNotEmpty()) {
         Section("Contas fixas") {
             for (item in summary.bills) MonthItemRow(item, today, hidden) { settle(item, it) }
@@ -150,6 +161,32 @@ private fun Left(
     val color = if (cents < 0 && !hidden) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onBackground
     Amount(cents, hidden, color = color, style = Type.title)
     Hint("O que entra no mês, menos os gastos e as contas a pagar.")
+}
+
+/** The words, and not only the bar and the colour, tell when it is close or over. */
+@Composable
+private fun LimitRow(
+    use: LimitUse,
+    hidden: Boolean,
+) = ListRow(Modifier.semantics(mergeDescendants = true) {}) {
+    val alert = use.state == LimitState.REACHED || use.state == LimitState.OVER
+    val color = if (alert) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
+    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(use.label)
+        LinearProgressIndicator(
+            progress = { (use.used.toFloat() / use.limit).coerceAtMost(1f) },
+            modifier = Modifier.fillMaxWidth().clearAndSetSemantics {},
+            color = color,
+            trackColor = MaterialTheme.colorScheme.surfaceContainer,
+            drawStopIndicator = {},
+        )
+        if (!hidden) Hint("${formatCents(use.used)} de ${formatCents(use.limit)}")
+        Text(
+            use.text(hidden),
+            color = if (alert) color else MaterialTheme.colorScheme.onBackground,
+            style = if (use.state == LimitState.WITHIN) Type.hint else Type.strong,
+        )
+    }
 }
 
 /** A bill or income of the month; ticked once it was paid or received. */

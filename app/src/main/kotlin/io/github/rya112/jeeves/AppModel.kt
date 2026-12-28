@@ -25,6 +25,7 @@ import io.github.rya112.jeeves.core.StoredFinances
 import io.github.rya112.jeeves.core.StoredGoogle
 import io.github.rya112.jeeves.core.composeReminder
 import io.github.rya112.jeeves.core.settle
+import io.github.rya112.jeeves.core.withLimit
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -237,6 +238,12 @@ class AppModel(
     fun saveRecurring(item: Recurring): Boolean = changeRecords { it.with(item) }
 
     fun deleteRecurring(id: String): Boolean = changeRecords { it.withoutRecurring(id) }
+
+    /** From this month on; `null` removes it. */
+    fun saveLimit(
+        category: String,
+        cents: Long?,
+    ): Boolean = changeRecords { it.withLimit(category, cents, YearMonth.now()) }
 
     /** Marks a bill as paid, or income as received, in that month; or takes that back. */
     fun settle(

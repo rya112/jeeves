@@ -67,7 +67,15 @@ class FinanceTest {
             """{"version":2,"entries":[$entry],"recurring":[{"id":"3","name":"Aluguel","cents":150000,"day":31,""" +
                 """"kind":"EXPENSE","category":"home","from":"2026-12"}]}"""
         assertEquals(StoredFinances.Loaded(finances.with(rent)), parseFinances(second))
-        assertEquals(second, financesToJson(finances.with(rent)).toString())
+        assertEquals(second, financesToJson(finances.with(rent), version = 2).toString())
+
+        val third =
+            second.replace("2,\"entries", "3,\"entries").dropLast(1) + ""","limits":[""" +
+                """{"category":"food","cents":5000,"from":"2026-12"},{"category":"food","cents":null,"from":"2027-01"}]}"""
+        val month = YearMonth.of(2026, 12)
+        val limited = finances.with(rent).withLimit("food", 5_000, month).withLimit("food", null, month.plusMonths(1))
+        assertEquals(StoredFinances.Loaded(limited), parseFinances(third))
+        assertEquals(third, financesToJson(limited).toString())
     }
 
     @Test
@@ -94,7 +102,13 @@ class FinanceTest {
                 """{"version":1,"entries":[null]}""",
                 """{"version":1,"entries":[],"recurring":[]}""",
                 """{"version":2,"entries":[]}""",
-                """{"version":2,"entries":[],"recurring":[],"budgets":[]}""",
+                """{"version":2,"entries":[],"recurring":[],"limits":[]}""",
+                """{"version":3,"entries":[],"recurring":[]}""",
+                """{"version":3,"entries":[],"recurring":[],"limits":[],"budgets":[]}""",
+                """{"version":3,"entries":[],"recurring":[],"limits":[{"category":"food","cents":0,"from":"2026-12"}]}""",
+                """{"version":3,"entries":[],"recurring":[],"limits":[{"category":"food","cents":"5","from":"2026-12"}]}""",
+                """{"version":3,"entries":[],"recurring":[],"limits":[{"category":"food","cents":5,"from":"2026-12"},""" +
+                    """{"category":"food","cents":6,"from":"2026-12"}]}""",
                 good.dropLast(1),
                 good.replace("3290", "32.90"),
                 good.replace("3290", "-3290"),
@@ -113,7 +127,7 @@ class FinanceTest {
         for (text in damaged) assertRefused(text.encodeToByteArray(), FinanceProblem.UNREADABLE)
         // Cut in the middle of a character.
         assertRefused(good.encodeToByteArray() + 0xC3.toByte(), FinanceProblem.UNREADABLE)
-        assertRefused("""{"version":3,"entries":"other"}""".encodeToByteArray(), FinanceProblem.NEWER_VERSION)
+        assertRefused("""{"version":4,"entries":"other"}""".encodeToByteArray(), FinanceProblem.NEWER_VERSION)
     }
 
     private fun assertRefused(
