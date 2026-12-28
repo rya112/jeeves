@@ -1,6 +1,6 @@
 # Arquitetura: um leitor local no Android
 
-O Jeeves é um assistente pessoal. A primeira versão mostra a agenda e as tarefas do Google do dia, avisa de manhã e à noite, e só lê o Google.
+O Jeeves é um assistente pessoal. Ele mostra a agenda e as tarefas do Google do dia, avisa de manhã e à noite e guarda o controle financeiro da pessoa. Do Google, só lê.
 
 Ele nasceu em 22 de dezembro de 2026 do código do [My Board](https://github.com/rya112/my-board), um app web dentro do Android, e no dia seguinte foi reescrito em Kotlin nativo.
 
@@ -24,12 +24,12 @@ Ele nasceu em 22 de dezembro de 2026 do código do [My Board](https://github.com
 
 O código se divide em dois módulos:
 
-- `core`: as regras, sem Android e sem acesso à rede. Monta os endereços pedidos ao Google, interpreta as respostas, planeja os avisos, escreve os textos do dia e cuida do arquivo de finanças. É onde ficam os testes.
-- `app`: as telas, o login, a conexão, os arquivos e o alarme.
+- `core`: as regras, sem Android e sem acesso à rede. Monta os endereços pedidos ao Google, interpreta as respostas, planeja os avisos, escreve os textos do dia, lê os arquivos do banco e cuida do arquivo de finanças e do backup cifrado. É onde ficam os testes.
+- `app`: as telas, o login, a conexão, os arquivos, o bloqueio da aba Finanças e o alarme. Não tem testes de unidade: quem o confere é o teste no emulador, no CI.
 
 ## Dados próprios
 
-O controle financeiro guarda [lançamentos, renda, contas fixas e limites](finances.md). Esses dados são da pessoa e não existem em outro lugar. Por isso, o arquivo deles (`finances.json`) segue regras mais rígidas que os outros dois:
+O controle financeiro guarda [lançamentos, renda, contas fixas e limites](finances.md), e quais movimentos já foram importados ou deixados de fora. Esses dados são da pessoa e não existem em outro lugar. Por isso, o arquivo deles (`finances.json`) segue regras mais rígidas que os outros dois:
 
 - **Ausente, ilegível e de versão mais nova são casos diferentes.** Só o primeiro começa do zero.
 - **O que não foi lido por inteiro nunca é sobrescrito**, a não ser que a pessoa restaure um backup ou apague tudo, com confirmação. Um campo desconhecido já basta para o app recusar o arquivo e deixá-lo como está.

@@ -31,8 +31,8 @@ Requer o JDK 21 e o Android SDK; o Android Studio traz os dois. Para mexer só n
 
 ## Como o código é organizado
 
-- `core`: regras puras (agenda, tarefas, avisos, respostas do Google), sem Android e sem rede. Regras novas entram aqui, com teste.
-- `app`: telas em Compose (`ui/`), login e conexão (`GoogleClient.kt`), arquivos (`Store.kt`), alarme e notificação (`Reminders.kt`). O `AppModel.kt` liga tudo às telas.
+- `core`: regras puras (agenda, tarefas, avisos, finanças, backup, respostas do Google e arquivos do banco), sem Android e sem rede. Regras novas entram aqui, com teste.
+- `app`: telas em Compose (`ui/`), login e conexão (`GoogleClient.kt`), arquivos (`Store.kt`), alarme e notificação (`Reminders.kt`), bloqueio, backup e importação das finanças (`FinanceLock.kt`, `BackupModel.kt` e `ImportModel.kt`). O `AppModel.kt` liga tudo às telas.
 - Permissão ou componente exposto novo precisa entrar na lista de `scripts/check-apk.sh` e em [docs/security.md](docs/security.md).
 
 ## Estilo
