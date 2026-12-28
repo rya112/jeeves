@@ -267,6 +267,9 @@ open_app
 wait_for '^1 conta vence hoje[.]$' || fail "The bill did not show up on the Today screen."
 if grep -qE 'SecretBill|987,65' emulator/text.txt; then fail "Today shows what the lock of Finances hides."; fi
 grep -q '^Vincular Google$' emulator/text.txt || fail "Today does not offer to link Google."
+# The protected window that was just closed takes a moment to leave the screen.
+sleep 3
+if secure_window; then fail "The Today screen cannot be captured, as if it were Finances."; fi
 picture 16-today-bills
 echo "Bills: counted on the Today screen, without Google and without names or amounts."
 
