@@ -42,7 +42,8 @@ private const val READ_TIMEOUT_MS = 30_000
  *
  * - The permissions requested are all read-only: nothing can be changed even by mistake.
  * - The addresses are fixed (GoogleReader) and there is only GET, except for removing the access.
- * - The token only goes to Google, in the header, and does not show up in logs or errors.
+ * - The token only goes to Google, in the header or, to cancel it, in the body; it does not show up in
+ *   logs or errors.
  *
  * Every function blocks: call them off the main thread. They throw [GoogleError].
  */

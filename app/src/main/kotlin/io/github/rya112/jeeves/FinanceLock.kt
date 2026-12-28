@@ -51,7 +51,7 @@ class FinanceLock(
         action?.invoke()
     }
 
-    /** Choosing where the backup goes is not leaving the app, unless it takes too long. */
+    /** Choosing a file, to back up or to import, is not leaving the app, unless it takes too long. */
     fun pickerOpened() {
         pickerOpenedAt = SystemClock.elapsedRealtime()
     }

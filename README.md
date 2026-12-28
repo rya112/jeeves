@@ -8,7 +8,7 @@ Um assistente pessoal para Android, em Kotlin. Por enquanto, ele reúne os compr
 - **Tarefas:** as tarefas abertas do Google Tarefas.
 - **Um vínculo só:** a agenda e as tarefas vêm juntas, com o login do Android ([docs/google-account.md](docs/google-account.md)).
 - **Avisos:** resumo da manhã e check-in da noite, agendados no próprio celular ([docs/reminders.md](docs/reminders.md)).
-- **Finanças**: gastos, receitas e contas fixas, com quanto resta no mês, guardados só no celular, com a aba protegida pela biometria ou senha do aparelho e backup cifrado ([docs/finances.md](docs/finances.md)).
+- **Finanças**: gastos, receitas e contas fixas, com quanto resta no mês, guardados só no celular, com a aba protegida pela biometria ou senha do aparelho, importação de extrato (OFX) e da fatura do cartão C6 (CSV) e backup cifrado ([docs/finances.md](docs/finances.md)).
 
 Para criar, mudar ou concluir compromissos e tarefas, use os apps do Google.
 
@@ -23,6 +23,7 @@ O APK sai em [Releases](https://github.com/rya112/jeeves/releases), para Android
 
 - Não há servidor do Jeeves, analytics nem telemetria.
 - A agenda e as tarefas vêm direto do Google para o celular, com permissão só de leitura. A última leitura fica na área privada do app; desvincular apaga.
+- Os dados de finanças ficam na área privada do app e só saem no backup cifrado, quando você faz um. Desinstalar o app os apaga.
 - O app não vê a sua senha nem guarda o token de acesso: quem cuida do login é o Android.
 
 O que sai do aparelho está em [docs/architecture.md](docs/architecture.md#o-que-sai-do-aparelho); como os dados são protegidos, em [docs/security.md](docs/security.md).
@@ -32,7 +33,7 @@ O que sai do aparelho está em [docs/architecture.md](docs/architecture.md#o-que
 Requer o JDK 21 e o Android SDK (o Android Studio traz os dois).
 
 ```
-core   regras puras: agenda, tarefas, avisos e leitura das respostas do Google
+core   regras puras: agenda, tarefas, avisos, finanças e leitura das respostas do Google e dos arquivos do banco
 app    o app: telas (Compose), login, conexão, arquivos e alarme
 ```
 

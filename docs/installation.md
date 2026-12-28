@@ -33,15 +33,20 @@ O app abre na tela **Hoje**. Toque em **Vincular Google**, escolha a conta e dei
 
 Em **Ajustes**, dá para ligar o resumo da manhã e o check-in da noite.
 
+A aba **[Finanças](finances.md)** funciona sem o Google e sem configurar nada.
+
 Do Google, o app só lê. Para criar, mudar ou concluir compromissos e tarefas, use os apps do Google.
 
 ## Atualizar
 
-O app não procura versões novas sozinho. O número da versão, no fim de **Ajustes**, é um link para a página de versões. Quando houver uma nova, baixe o APK e instale por cima do que você tem, como no passo 2. A configuração continua lá.
+O app não procura versões novas sozinho. O número da versão, no fim de **Ajustes**, é um link para a página de versões. Quando houver uma nova, baixe o APK e instale por cima do que você tem, como no passo 2. A configuração e os dados de Finanças continuam lá.
 
 ## Desinstalar
 
-Em **Ajustes › Conta Google**, toque em **Desvincular** antes, para tirar o acesso do app na sua conta Google. Depois, desinstale como qualquer app. Nada se perde: a agenda e as tarefas estão no Google.
+**Desinstalar apaga os dados de Finanças**, que só existem no celular. Se você usa a aba, faça antes um [backup](finances.md#backup) e guarde o arquivo e a senha fora do celular. A agenda e as tarefas continuam no Google.
+
+1. Em **Ajustes › Conta Google**, toque em **Desvincular**, para tirar o acesso do app na sua conta Google.
+2. Desinstale como qualquer app.
 
 ## Problemas
 

@@ -12,14 +12,14 @@ O que o Jeeves protege, como, e o que fica de fora. Para avisar sobre uma falha,
 ## O acesso ao Google
 
 - O login é do Android. O app não vê a senha e **não grava o token**: ele pede um ao Google Play Services a cada leitura e o descarta no fim.
-- O token só vai no cabeçalho dos pedidos ao Google. Ele não aparece em log nem nas mensagens de erro.
+- O token só é enviado ao Google: no cabeçalho dos pedidos e, ao desvincular, no corpo do pedido que o cancela. Ele não aparece em log nem nas mensagens de erro.
 - Os endereços são fixos no código, só por HTTPS, só com as autoridades certificadoras do sistema e sem seguir redirecionamento.
 - O app pede só os campos que mostra. Descrição, local, links e e-mails de convidados não são baixados.
 - **Desvincular** cancela o acesso no Google e apaga a cópia do celular. Se o Google não confirmar, o app diz onde retirar o acesso à mão.
 
 ## Os dados no celular
 
-- Ficam em três arquivos na área privada do app, que outros apps não leem, e fora do backup do Android e da cópia para um celular novo.
+- Configuração, última leitura do Google e finanças ficam em três arquivos na área privada do app, que outros apps não leem, e fora do backup do Android e da cópia para um celular novo.
 - O Android guarda esses arquivos cifrados até o primeiro desbloqueio depois de ligar o celular. O app não acrescenta outra camada de cifra: a chave ficaria no mesmo aparelho e não protegeria de quem já tem o celular desbloqueado ou acesso de root.
 - O APK de teste e o publicado **não são depuráveis**: um computador ligado por USB não abre os arquivos do app. Só a versão usada no emulador do CI é.
 - O texto dos avisos é montado na hora de avisar; não fica guardado no sistema antes disso.
@@ -28,7 +28,7 @@ O que o Jeeves protege, como, e o que fica de fora. Para avisar sobre uma falha,
 ## A aba Finanças
 
 - Vem protegida: para abrir, o Android pede a biometria ou a senha do celular. O app só recebe a resposta, sim ou não, e não precisa de permissão para isso.
-- Sair do app ou apagar a tela bloqueia de novo. A exceção é o seletor de arquivos do backup, por até 2 minutos.
+- Sair do app ou apagar a tela bloqueia de novo. A exceção é o seletor de arquivos do backup e da importação: enquanto ele está aberto, e por até 2 minutos, a aba continua desbloqueada.
 - Fazer um backup e desligar a proteção pedem a confirmação outra vez.
 - Com a aba na tela, capturas, gravação de tela e a lista de apps recentes não mostram o conteúdo (`FLAG_SECURE`).
 
@@ -44,9 +44,9 @@ O que isso **não** cobre:
 
 - O app só alcança o arquivo que a pessoa escolhe no seletor do Android. Ele é lido na memória, não é copiado nem enviado.
 - O arquivo pode conter qualquer coisa: o leitor limita o tamanho e a quantidade de movimentos e recusa o que não entende.
-- **O número da conta não é guardado** nem vai para log. Se aparecer na descrição de um movimento, é retirado. Para reconhecer repetidos, fica só um código que não permite descobri-lo.
+- **O número da conta não é guardado** nem vai para log. Se aparecer na descrição de um movimento, escrito do mesmo jeito que no cabeçalho do arquivo, é retirado. Para reconhecer repetidos, fica só um código que não permite descobri-lo.
 - **Da fatura, o nome e o final do cartão nem são lidos.**
-- As descrições do banco são guardadas como vieram, e podem trazer nomes de outras pessoas.
+- As descrições do banco são guardadas como vieram, e podem trazer nomes e outros dados de quem pagou ou recebeu.
 - O arquivo original continua onde foi salvo, sem cifra. Apague-o depois de importar.
 
 ## O backup das finanças
@@ -81,8 +81,9 @@ O CI compara as permissões e os componentes expostos de cada APK com uma lista 
 ## A cadeia de build
 
 - Actions fixadas por SHA; o Gradle, por checksum.
-- Bibliotecas em versões exatas (`gradle/libs.versions.toml`), só dos repositórios do Google e do Maven Central, com atualização semanal pelo Dependabot.
+- Bibliotecas em versões exatas (`gradle/libs.versions.toml`), só dos repositórios do Google e do Maven Central, com atualização semanal pelo Dependabot. O CI recusa um PR que traga uma versão com falha grave conhecida. O checksum das bibliotecas ainda **não** é conferido: vale a confiança nesses repositórios.
 - O CodeQL analisa os workflows. O código Kotlin ainda não passa por ele, porque a versão usada aqui é mais nova que a suportada; por enquanto, ele tem só o lint do Android e os testes.
+- A `main` só muda por PR com o CI verde.
 - O CI procura segredos no código (gitleaks). A chave de teste é um segredo do repositório; a de publicação só existirá no ambiente `release`.
 - A assinatura é conferida contra o certificado registrado antes de publicar ([versões](release.md)).
 

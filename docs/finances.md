@@ -54,6 +54,7 @@ Em vez de lançar tudo à mão, dá para trazer o extrato da conta em **OFX**, u
 - **Pagamento de fatura** vem marcado, com um aviso. Se você lança as compras do cartão uma a uma, desmarque-o. Se elas vieram da fatura do C6, ele já vem desmarcado.
 - **Categoria:** repete a última usada para a mesma descrição. Sem uma anterior, usa a do C6, quando a correspondência é segura, ou entra em "Outros gastos" ou "Outras receitas", e dá para mudar em cada lançamento.
 - **Desfazer:** na mesma tela, apaga o que a última importação trouxe, também o que foi mudado depois.
+- **Tamanho:** até 5 MB e 5.000 movimentos, só em reais.
 
 **C6 Bank:** o extrato da conta sai em OFX, pelo Web Banking. O banco muda o identificador de cada movimento (FITID) a cada exportação e, às vezes, também o texto; por isso o app não usa o FITID.
 
@@ -66,8 +67,6 @@ A fatura sai em PDF, XLS ou CSV; o app lê o **CSV**. Prefira a fatura já fecha
 - **Parcelas:** o C6 às vezes repete a data da compra original. Nesse caso, a parcela conta no mesmo dia do mês, dentro do período da fatura, que o app deduz pela última compra.
 - **Estornos** entram como "Outras receitas".
 - **Compras em dólar** entram pelo valor em reais da fatura.
-
-O arquivo pode ter até 5 MB e 5.000 movimentos, em reais.
 
 ## Proteção
 
@@ -88,7 +87,7 @@ O backup é um arquivo cifrado com uma senha que só a pessoa sabe. Ele fica ond
 **Restaurar:** no mesmo lugar, toque em **Escolher arquivo** e digite a senha. O app mostra a data e quantos lançamentos há no backup, e só troca os dados do celular depois da confirmação.
 
 - **Sem a senha, não há como recuperar o backup.** O app não a guarda.
-- Restaurar **substitui** os lançamentos, a renda, as contas fixas e os limites do celular; não junta os dois.
+- Restaurar **substitui** os lançamentos, a renda, as contas fixas, os limites e o registro das importações do celular; não junta os dois.
 - O app diz quando foi o último backup e lembra de fazer outro depois de uma semana com mudanças. Ele não sabe se o arquivo ainda existe.
 
 **Apagar dados de finanças**, na mesma tela, apaga tudo do celular. Os arquivos de backup continuam onde estão.
