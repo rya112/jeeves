@@ -194,4 +194,30 @@ class RemindersTest {
         )
         assertEquals("$line 📅 Nenhum compromisso. Nenhuma tarefa vence hoje.", compose(firstMorning, stored(), finances = bills)?.body)
     }
+
+    private fun toSchedule(
+        now: String,
+        scheduled: String?,
+        reminders: ReminderSettings = on,
+    ): String? {
+        val settings = Settings(reminders, scheduled = scheduled?.let(LocalDateTime::parse))
+        return reminderToSchedule(settings, stored(), Finances(), LocalDateTime.parse(now), SAO_PAULO)?.at?.toString()
+    }
+
+    @Test
+    fun `a late reminder is not lost when the app is opened before it`() {
+        assertEquals("2026-12-09T07:00", toSchedule("2026-12-09T06:00", null))
+        assertEquals("2026-12-09T07:00", toSchedule("2026-12-09T07:20", "2026-12-09T07:00"))
+        // It went out, or was never set: only the next one.
+        assertEquals("2026-12-09T21:30", toSchedule("2026-12-09T07:20", null))
+    }
+
+    @Test
+    fun `a late reminder gives way to the next one, to another day and to a change`() {
+        assertEquals("2026-12-10T07:00", toSchedule("2026-12-09T21:40", "2026-12-09T07:00"))
+        assertEquals("2026-12-10T07:00", toSchedule("2026-12-10T00:10", "2026-12-09T21:30"))
+        assertEquals("2026-12-09T21:30", toSchedule("2026-12-09T07:20", "2026-12-09T07:00", on.copy(morning = null)))
+        assertEquals("2026-12-09T08:00", toSchedule("2026-12-09T07:20", "2026-12-09T07:00", on.copy(morning = time("08:00"))))
+        assertNull(toSchedule("2026-12-09T07:20", "2026-12-09T07:00", ReminderSettings()))
+    }
 }

@@ -384,6 +384,23 @@ alarms() { adb shell dumpsys alarm | grep -c "$package/.ReminderReceiver" || tru
 [ "$(alarms)" -gt 0 ] || fail "The next reminder was not scheduled."
 echo "The $summary_time summary tried to read Google, arrived with the stored event, and the next one is scheduled."
 
+# One that Android held back, as if its alarm had not gone off yet: opening the app does not lose it.
+adb shell am force-stop "$package"
+late_time=$(adb shell 'date -d "@$(($(date +%s) - 120))" +%FT%H:%M' | tr -d '\r')
+echo "{\"reminders\":{\"enabled\":true,\"morning\":\"${late_time#*T}\",\"evening\":null},\"scheduled\":\"$late_time\"}" | app_write no_backup/settings.json
+summaries() { adb shell dumpsys notification --noredact | grep -c 'Bom dia' || true; }
+before=$(summaries)
+open_app
+late=false
+for _ in $(seq 1 30); do
+  if [ "$(summaries)" -gt "$before" ]; then late=true; break; fi
+  sleep 2
+done
+$late || fail "The late summary was lost when the app was opened."
+if app_sh 'cat no_backup/settings.json' | grep -q "\"scheduled\":\"$late_time"; then fail "The late summary would go out again."; fi
+[ "$(alarms)" -gt 0 ] || fail "After the late summary, the next one was not scheduled."
+echo "A late summary still goes out when the app is opened before it."
+
 adb reboot
 adb wait-for-device
 for _ in $(seq 1 60); do

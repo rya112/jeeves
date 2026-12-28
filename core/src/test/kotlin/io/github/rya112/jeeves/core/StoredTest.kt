@@ -4,6 +4,7 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Test
 import java.time.Instant
+import java.time.LocalDateTime
 
 class StoredTest {
     @Test
@@ -28,6 +29,7 @@ class StoredTest {
                 mapOf("a@x" to false, "b" to true),
                 FinanceSettings(protect = false, hideAmounts = true),
                 BackupRecord(day("2026-12-01"), day("2026-12-05")),
+                LocalDateTime.parse("2026-12-09T07:00"),
             )
         assertEquals(settings, Settings.fromJson(settings.toJson()))
         assertEquals(Settings(), Settings.fromJson(Settings().toJson()))

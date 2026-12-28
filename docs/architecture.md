@@ -19,7 +19,7 @@ Ele nasceu em 22 de dezembro de 2026 do código do [My Board](https://github.com
 | Tarefas | Google Tasks API, só leitura |
 | Login | Um vínculo só para as duas, com o login do Android ([conta Google](google-account.md)) |
 | Avisos | Um alarme do Android por vez, no próprio celular ([avisos](reminders.md)) |
-| Dados | Configuração, última leitura e finanças, em três arquivos na área privada do app |
+| Dados | Configuração (com a hora do próximo aviso), última leitura e finanças, em três arquivos na área privada do app |
 | Distribuição | APK assinado no GitHub Releases ([versões](release.md)) |
 
 O código se divide em dois módulos:

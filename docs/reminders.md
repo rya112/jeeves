@@ -30,7 +30,7 @@ Os avisos começam desligados. O app pede a permissão de notificação só quan
 ## Outros limites
 
 - **Celular desligado na hora do aviso:** aquele aviso não sai. O próximo é reagendado quando o celular liga e é desbloqueado.
-- **Aviso atrasado:** se o Android atrasar um aviso e você abrir o app antes de ele sair, aquele aviso não sai mais. Com o alarme exato ligado, isso não deve acontecer.
+- **Aviso atrasado:** se o Android atrasar um aviso, ele ainda sai no mesmo dia, também se você abrir o app antes. Se a hora do aviso seguinte já tiver chegado, sai só o seguinte.
 - **Mudança de fuso ou de relógio:** o próximo aviso se ajusta sozinho.
 - **Tela de bloqueio:** o que aparece depende da configuração do Android ([segurança](security.md#a-tela-de-bloqueio)).
 - **Economia de bateria:** alguns fabricantes seguram os alarmes. Se os avisos não chegarem:

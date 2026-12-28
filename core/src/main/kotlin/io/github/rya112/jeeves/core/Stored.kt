@@ -9,6 +9,7 @@ import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
 import java.time.Instant
+import java.time.LocalDateTime
 
 // What the app stores on the device, as JSON, besides the money records. Everything here can be rebuilt: the real data
 // lives in Google. When reading, whatever makes no sense is left out.
@@ -85,12 +86,14 @@ data class FinanceSettings(
     val hideAmounts: Boolean = false,
 )
 
-/** The app's settings, and when the last backup was. */
+/** The app's settings, when the last backup was, and the next reminder. */
 data class Settings(
     val reminders: ReminderSettings = ReminderSettings(),
     val calendars: CalendarChoices = emptyMap(),
     val finances: FinanceSettings = FinanceSettings(),
     val backup: BackupRecord = BackupRecord(),
+    /** The reminder the alarm is set for, until it goes off. */
+    val scheduled: LocalDateTime? = null,
 ) {
     fun toJson(): String =
         buildJsonObject {
@@ -116,6 +119,7 @@ data class Settings(
                 putOrNull("last", backup.last)
                 putOrNull("changedSince", backup.changedSince)
             }
+            putOrNull("scheduled", scheduled)
         }.toString()
 
     companion object {
@@ -128,6 +132,7 @@ data class Settings(
                 // Protected unless the file clearly says otherwise.
                 finances = stored["finances"].asObject().let { FinanceSettings(it.flag("protect") ?: true, it.isTrue("hideAmounts")) },
                 backup = stored["backup"].asObject().let { BackupRecord(it.date("last"), it.date("changedSince")) },
+                scheduled = parseOrNull(stored.text("scheduled"), LocalDateTime::parse),
             )
         }
     }

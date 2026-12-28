@@ -112,6 +112,27 @@ fun reminderTimes(
 }
 
 /**
+ * The reminder the alarm must be set for. One that is late, because Android held its alarm back, still
+ * comes first: otherwise, opening the app before it would lose it. Not if the next one is due too, nor
+ * on another day.
+ */
+fun reminderToSchedule(
+    settings: Settings,
+    google: StoredGoogle?,
+    finances: Finances,
+    now: LocalDateTime,
+    zone: ZoneId,
+): ReminderTime? {
+    val scheduled = settings.scheduled
+    if (scheduled != null && scheduled <= now && scheduled.toLocalDate() == now.toLocalDate()) {
+        val due = reminderTimes(settings, google, finances, scheduled.minusNanos(1), zone).takeWhile { it.at <= now }
+        // It may have been turned off or changed meanwhile.
+        due.lastOrNull()?.takeIf { it.at == scheduled }?.let { return it }
+    }
+    return reminderTimes(settings, google, finances, now, zone).firstOrNull()
+}
+
+/**
  * What to say at that time; `null` if there is nothing to say. If Google could not be read just
  * before (`fresh`), it also says how old the data is. Of the bills, only how many there are.
  */
