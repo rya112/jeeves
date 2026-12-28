@@ -9,9 +9,10 @@
 #    left as it is;
 #    what is left counts the income and the bills, and a bill is paid once and can be undone;
 #    the tab opens only with the phone's PIN, and closes again when leaving the app;
+#    without Google, a bill due today is counted on the Today screen, without its name or amount;
 # 5. with a read of Google stored by the test, every screen shows it, also when a new read fails
 #    and after closing and reopening the app;
-# 6. the morning summary arrives with the event, and the next one is scheduled, also after the
+# 6. the morning summary arrives with the event and the bill, and the next one is scheduled, also after the
 #    phone restarts;
 # 7. with the second APK (the release build, which goes to the phone), installs from scratch, opens
 #    and tries to link; its files cannot be reached.
@@ -258,6 +259,17 @@ adb shell locksettings clear --old 1234 >/dev/null
 echo "Lock: opens only with the PIN, closes when leaving, and keeps what was being typed."
 echo "Finances: adds, changes and deletes without Google, counts income and bills, and leaves a damaged file alone."
 
+# A bill due today, still without Google: Today says how many, and nothing that the lock hides.
+adb shell am force-stop "$package"
+bill_day=$(adb shell date +%Y-%m-%d | tr -d '\r')
+echo "{\"version\":2,\"entries\":[],\"recurring\":[{\"id\":\"b\",\"name\":\"SecretBill\",\"cents\":98765,\"day\":$((10#${bill_day:8:2})),\"kind\":\"EXPENSE\",\"category\":\"home\",\"from\":\"${bill_day:0:7}\"}]}" | app_write no_backup/finances.json
+open_app
+wait_for '^1 conta vence hoje[.]$' || fail "The bill did not show up on the Today screen."
+if grep -qE 'SecretBill|987,65' emulator/text.txt; then fail "Today shows what the lock of Finances hides."; fi
+grep -q '^Vincular Google$' emulator/text.txt || fail "Today does not offer to link Google."
+picture 16-today-bills
+echo "Bills: counted on the Today screen, without Google and without names or amounts."
+
 # What a read of Google would have stored, with an event starting now.
 adb shell am force-stop "$package"
 adb shell appops set "$package" SCHEDULE_EXACT_ALARM allow
@@ -277,16 +289,16 @@ PY
 open_app
 wait_for '^EmulatorEvent$' || fail "The stored event did not show up on the Today screen."
 wait_for 'Mostrando a leitura de' || fail "The failed read did not say that the stored one is showing."
-picture 16-today
+picture 17-today
 scroll_to '^LateTask$' || fail "The overdue task did not show up on the Today screen."
 tap 'text="Ver mais 2 tarefas"' || { scroll_to '^Ver mais 2 tarefas$' && tap 'text="Ver mais 2 tarefas"'; } || fail "The link to the other tasks did not show up."
 wait_for '^Atrasadas$' || fail "The Tasks screen did not show up."
-picture 17-tasks
+picture 18-tasks
 scroll_to '^TaskUndated$' || fail "The undated task did not show up."
 tap 'text="Ajustes"' && wait_for '1 de 1 aparece no app' || fail "Settings did not count the calendar."
-picture 18-settings
+picture 19-settings
 tap 'text="Calendários"' && wait_for '^Google vinculado\.$' && scroll_to '^Smoke$' || fail "The calendar did not show up in the list."
-picture 19-google
+picture 20-google
 tap 'text="Smoke"' && sleep 1
 app_sh 'cat no_backup/settings.json' | grep -q '"smoke":false' || fail "Turning a calendar off was not stored."
 tap 'text="Smoke"' && sleep 1
@@ -311,11 +323,13 @@ for _ in $(seq 1 100); do
   sleep 2
 done
 $delivered || fail "The $summary_time summary did not arrive with the event."
+grep -q '1 conta vence hoje' <<<"$notifications" || fail "The summary did not count the bill."
+if grep -qE 'SecretBill|987,65' <<<"$notifications"; then fail "The summary shows what the lock of Finances hides."; fi
 # Google cannot be read here: the reminder still goes out, and says that the data is old.
 grep -q 'Sem leitura nova: dados de' <<<"$notifications" || fail "The summary did not say that the data is old."
 adb shell cmd statusbar expand-notifications
 sleep 2
-picture 20-notification
+picture 21-notification
 adb shell cmd statusbar collapse
 alarms() { adb shell dumpsys alarm | grep -c "$package/.ReminderReceiver" || true; }
 [ "$(alarms)" -gt 0 ] || fail "The next reminder was not scheduled."
@@ -337,7 +351,7 @@ adb shell wm dismiss-keyguard || true
 adb shell cmd uimode night yes
 open_app
 wait_for '^Vincular Google$|^Tarefas$' || fail "The app did not open after the restart."
-picture 21-dark
+picture 22-dark
 adb shell cmd uimode night no
 echo "After a restart, the reminder is scheduled again."
 if grep -q "FATAL EXCEPTION" <<<"$(adb logcat -d)"; then fail "Something crashed."; fi
@@ -351,7 +365,7 @@ open_app
 wait_for '^Vincular Google$' || fail "The first screen of the release APK did not show up."
 tap 'text="Vincular Google"' || fail "Button to link Google not found in the release APK."
 wait_for 'Resposta do Google: ' || fail "The release APK did not show the failure to link."
-picture 22-release
+picture 23-release
 if grep -q "FATAL EXCEPTION" <<<"$(adb logcat -d)"; then fail "The release APK crashed."; fi
 echo "Release APK: opens, tries to link and is not debuggable."
 

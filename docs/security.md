@@ -38,6 +38,7 @@ O que isso **não** cobre:
 - Quem sabe a senha do celular, ou tem a digital cadastrada nele, abre a aba.
 - Sem bloqueio de tela no celular, a aba fica aberta, e o app avisa.
 - Uma foto da tela tirada com outro aparelho.
+- A tela Hoje e os avisos ficam fora do bloqueio. Eles dizem quantas contas vencem ou estão atrasadas, nunca nomes nem valores.
 
 ## O backup das finanças
 
@@ -53,7 +54,7 @@ O formato está descrito em `core` (`Backup.kt`).
 
 ## A tela de bloqueio
 
-Os avisos mostram títulos de eventos e tarefas. Se o celular estiver com **ocultar conteúdo sensível** ligado para a tela de bloqueio, aparece só "Resumo da manhã" ou "Check-in da noite". Sem essa opção, o Android mostra o texto inteiro: a escolha fica em Configurações › Notificações.
+Os avisos mostram títulos de eventos e tarefas e quantas contas estão em aberto. Se o celular estiver com **ocultar conteúdo sensível** ligado para a tela de bloqueio, aparece só "Resumo da manhã" ou "Check-in da noite". Sem essa opção, o Android mostra o texto inteiro: a escolha fica em Configurações › Notificações.
 
 ## O que outros apps alcançam
 

@@ -124,3 +124,60 @@ fun Finances.settle(
     if (entries.any { it.id == item.entryId(month) }) return this
     return with(Entry(item.entryId(month), day, item.cents, item.kind, item.category, item.name))
 }
+
+/** The bills not paid yet, counted by the day they were due. Never names or amounts: it shows outside the lock. */
+data class OpenBills(
+    val today: Int,
+    val overdue: Int,
+    /** The month of the oldest one, to show it in Finances. */
+    val since: YearMonth?,
+) {
+    /** "2 contas vencem hoje, 1 atrasada"; `null` if there are none. */
+    val text: String?
+        get() =
+            when {
+                today == 0 && overdue == 0 -> {
+                    null
+                }
+
+                today == 0 -> {
+                    plural(overdue, "conta atrasada", "contas atrasadas")
+                }
+
+                else -> {
+                    val late = if (overdue > 0) ", ${plural(overdue, "atrasada", "atrasadas")}" else ""
+                    plural(today, "conta vence hoje", "contas vencem hoje") + late
+                }
+            }
+}
+
+fun openBills(
+    finances: Finances,
+    day: LocalDate,
+): OpenBills = countBills(openDueDays(finances, day), day)
+
+internal fun countBills(
+    dueDays: List<LocalDate>,
+    day: LocalDate,
+): OpenBills =
+    OpenBills(
+        today = dueDays.count { it == day },
+        overdue = dueDays.count { it < day },
+        since = dueDays.filter { it <= day }.minOrNull()?.let(YearMonth::from),
+    )
+
+/** The due day of each bill not paid, in every month, up to `until`. */
+internal fun openDueDays(
+    finances: Finances,
+    until: LocalDate,
+): List<LocalDate> {
+    val settled = finances.entries.mapTo(HashSet()) { it.id }
+    return finances.recurring.filter { it.kind == EntryKind.EXPENSE }.flatMap { bill ->
+        generateSequence(bill.from) { it.plusMonths(1) }
+            .takeWhile { it <= YearMonth.from(until) }
+            .filter { bill.entryId(it) !in settled }
+            .map(bill::dueIn)
+            .filter { it <= until }
+            .toList()
+    }
+}

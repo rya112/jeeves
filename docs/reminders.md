@@ -2,12 +2,18 @@
 
 O Jeeves manda até dois avisos por dia, agendados no próprio celular, sem serviço de push.
 
-- **Resumo da manhã** (padrão 07:00): os compromissos do dia e as tarefas que vencem, com as atrasadas primeiro.
-- **Check-in da noite** (padrão 21:30): as tarefas em aberto. Só sai se houver alguma.
+- **Resumo da manhã** (padrão 07:00): os compromissos do dia, as tarefas que vencem, com as atrasadas primeiro, e quantas contas fixas vencem ou estão atrasadas.
+- **Check-in da noite** (padrão 21:30): as tarefas e as contas em aberto. Só sai se houver alguma.
 
-Os dois dependem do [vínculo com a conta Google](google-account.md). Sem ele, nada é agendado. Os horários, as férias (um período em que nada sai) e o liga/desliga ficam em **Ajustes › Quando ele avisa**.
+A agenda e as tarefas dependem do [vínculo com a conta Google](google-account.md); as [contas fixas](finances.md#quanto-resta-no-mês), não. Sem o Google, os avisos saem só nos dias com conta em aberto. Os horários, as férias (um período em que nada sai) e o liga/desliga ficam em **Ajustes › Quando ele avisa**.
 
 Cada mudança nessa tela vale na hora; não há botão de salvar.
+
+## Contas fixas
+
+O aviso diz só quantas são ("2 contas vencem hoje, 1 atrasada"), sem nomes nem valores, porque ele aparece fora do bloqueio da aba Finanças. A tela Hoje mostra o mesmo texto.
+
+Uma conta em aberto entra nos avisos todos os dias, a partir do vencimento, até ser marcada como paga em Finanças. Contas atrasadas de meses anteriores também contam.
 
 ## De onde vem o texto
 
@@ -15,7 +21,7 @@ Na hora do aviso, mesmo com o app fechado, o Jeeves lê o Google de novo e só e
 
 Se ela não terminar em 15 segundos (sem conexão, por exemplo), o aviso sai com a última leitura e diz de quando ela é: "Sem leitura nova: dados de 23/12 às 14:58."
 
-Sem nenhuma leitura por duas semanas, os avisos param, porque o texto já não valeria. Abrir o app com conexão os traz de volta.
+Sem nenhuma leitura por duas semanas, a agenda e as tarefas saem dos avisos, porque o texto já não valeria. Abrir o app com conexão as traz de volta. As contas fixas ficam no celular e continuam nos avisos.
 
 ## Permissão
 

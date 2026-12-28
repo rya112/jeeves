@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import java.time.LocalDateTime
+import java.time.YearMonth
 
 class RemindersTest {
     private val on = ReminderSettings(enabled = true)
@@ -25,14 +26,15 @@ class RemindersTest {
     private fun times(
         reminders: ReminderSettings = on,
         now: String = "2026-12-09T06:00",
-    ): List<ReminderTime> = reminderTimes(Settings(reminders), stored(), LocalDateTime.parse(now), SAO_PAULO)
+    ): List<ReminderTime> = reminderTimes(Settings(reminders), stored(), Finances(), LocalDateTime.parse(now), SAO_PAULO)
 
     private fun compose(
         time: ReminderTime,
-        google: StoredGoogle,
+        google: StoredGoogle?,
         choices: CalendarChoices = emptyMap(),
         fresh: Boolean = true,
-    ): Reminder? = composeReminder(time, Settings(on, choices), google, fresh, SAO_PAULO)
+        finances: Finances = Finances(),
+    ): Reminder? = composeReminder(time, Settings(on, choices), google, finances, fresh, SAO_PAULO)
 
     private fun morning(
         google: StoredGoogle,
@@ -43,8 +45,8 @@ class RemindersTest {
     fun `off, not linked or without a read yet - no reminders`() {
         val now = TODAY.atTime(6, 0)
         assertEquals(emptyList<ReminderTime>(), times(ReminderSettings()))
-        assertEquals(emptyList<ReminderTime>(), reminderTimes(Settings(on), null, now, SAO_PAULO))
-        assertEquals(emptyList<ReminderTime>(), reminderTimes(Settings(on), StoredGoogle(), now, SAO_PAULO))
+        assertEquals(emptyList<ReminderTime>(), reminderTimes(Settings(on), null, Finances(), now, SAO_PAULO))
+        assertEquals(emptyList<ReminderTime>(), reminderTimes(Settings(on), StoredGoogle(), Finances(), now, SAO_PAULO))
     }
 
     @Test
@@ -124,5 +126,72 @@ class RemindersTest {
                 .first()
                 .endsWith(" +2"),
         )
+    }
+
+    private val rent = Recurring("rent", "Aluguel", 150_000, 9, EntryKind.EXPENSE, "home", YearMonth.of(2026, 12))
+    private val power = Recurring("power", "Luz", 20_000, 7, EntryKind.EXPENSE, "home", YearMonth.of(2026, 12))
+    private val salary = Recurring("salary", "Salário", 500_000, 9, EntryKind.INCOME, "salary", YearMonth.of(2026, 12))
+    private val bills = Finances(recurring = listOf(rent, power, salary))
+
+    private fun billTimes(
+        finances: Finances,
+        google: StoredGoogle? = null,
+        now: String = "2026-12-09T06:00",
+        reminders: ReminderSettings = on,
+    ) = reminderTimes(Settings(reminders), google, finances, LocalDateTime.parse(now), SAO_PAULO).map { it.at }
+
+    @Test
+    fun `counts the open bills of any month, without names or amounts`() {
+        assertEquals("1 conta vence hoje, 1 atrasada", openBills(bills, TODAY).text)
+        assertEquals("2 contas atrasadas", openBills(bills, TODAY.plusDays(1)).text)
+        assertEquals("1 conta atrasada", openBills(bills, day("2026-12-08")).text)
+        assertEquals(OpenBills(0, 0, null), openBills(bills, day("2026-12-06")))
+        assertNull(openBills(bills, day("2026-12-06")).text)
+        assertEquals(OpenBills(1, 3, YearMonth.of(2026, 12)), openBills(bills, day("2027-01-09")))
+        val paid = bills.settle(rent, YearMonth.of(2026, 12), TODAY).settle(power, YearMonth.of(2026, 12), TODAY)
+        assertNull(openBills(paid, TODAY).text)
+        assertEquals("2 contas vencem hoje", openBills(Finances(recurring = listOf(rent, power.copy(day = 9))), TODAY).text)
+    }
+
+    @Test
+    fun `without Google, reminds only from the day a bill is due until it is paid`() {
+        val onlyRent = Finances(recurring = listOf(rent, salary))
+        assertEquals("2026-12-09T07:00", billTimes(onlyRent, now = "2026-12-01T06:00").first().toString())
+        val paid = onlyRent.settle(rent, YearMonth.of(2026, 12), TODAY)
+        assertEquals("2027-01-09T07:00", billTimes(paid).first().toString())
+        assertEquals("2027-01-09T07:00", billTimes(paid, StoredGoogle()).first().toString())
+        assertEquals(emptyList<LocalDateTime>(), billTimes(Finances(recurring = listOf(salary))))
+        assertEquals(emptyList<LocalDateTime>(), billTimes(onlyRent, reminders = ReminderSettings()))
+        val away = on.copy(vacation = Vacation(day("2026-12-09"), day("2026-12-20")))
+        assertEquals("2026-12-21T07:00", billTimes(onlyRent, reminders = away).first().toString())
+    }
+
+    @Test
+    fun `an old read of Google does not stop the reminders of the bills`() {
+        val paid = Finances(recurring = listOf(rent)).settle(rent, YearMonth.of(2026, 12), TODAY)
+        val times = billTimes(paid, stored())
+        // Two weeks of Google, then nothing until the next bill.
+        assertEquals(listOf("2026-12-22T21:30", "2027-01-09T07:00"), times.drop(27).take(2).map { it.toString() })
+        val later = ReminderTime(ReminderKind.MORNING, LocalDateTime.parse("2027-01-09T07:00"))
+        val text = compose(later, stored(listOf(task("a", "2026-12-09"))), fresh = false, finances = paid)!!
+        assertEquals(listOf("💰 1 conta vence hoje."), text.lines)
+    }
+
+    @Test
+    fun `the bills in the texts, also when they are all there is`() {
+        val line = "💰 1 conta vence hoje, 1 atrasada."
+        for (google in listOf(null, StoredGoogle())) {
+            assertEquals(line, compose(firstMorning, google, finances = bills)?.body)
+            assertEquals(line, compose(firstEvening, google, finances = bills)?.body)
+            assertNull(compose(firstMorning, google))
+        }
+        assertEquals(line, compose(firstEvening, stored(), finances = bills)?.body)
+        val google = stored(listOf(task("a", "2026-12-09")))
+        assertEquals("$line 1 em aberto: a", compose(firstEvening, google, finances = bills)?.body)
+        assertEquals(
+            listOf(line, "📅 Nenhum compromisso.", "1 tarefa para hoje:", "• a"),
+            compose(firstMorning, google, finances = bills)?.lines,
+        )
+        assertEquals("$line 📅 Nenhum compromisso. Nenhuma tarefa vence hoje.", compose(firstMorning, stored(), finances = bills)?.body)
     }
 }

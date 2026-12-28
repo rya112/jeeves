@@ -316,10 +316,8 @@ class AppModel(
     fun remindersAt(
         at: LocalDateTime,
         fresh: Boolean,
-    ): List<Reminder> {
-        val stored = google ?: return emptyList()
-        return upcomingReminders(store, after = at.minusNanos(1))
+    ): List<Reminder> =
+        upcomingReminders(store, after = at.minusNanos(1))
             .takeWhile { it.at == at }
-            .mapNotNull { composeReminder(it, settings, stored, fresh, ZoneId.systemDefault()) }
-    }
+            .mapNotNull { composeReminder(it, settings, google, finances, fresh, ZoneId.systemDefault()) }
 }

@@ -27,6 +27,7 @@ No topo da aba aparece **Resta**: o que entra no mês (recebido e a receber), me
 
 **Pagar uma conta:** toque nela na lista do mês. O app cria o gasto uma única vez, com a data de hoje; tocar de novo desfaz e apaga esse gasto. Se o valor veio diferente, abra o lançamento e corrija. Com a renda é igual, ao receber.
 
+- As contas que vencem no dia ou estão atrasadas aparecem na tela Hoje e nos [avisos](reminders.md#contas-fixas), só em número.
 - Se você já lançou a conta deste mês à mão, escolha começar no próximo, para não contar duas vezes.
 - Mudar ou apagar uma conta fixa não altera os meses já pagos. Nos meses não pagos, inclusive passados, vale o valor novo.
 
