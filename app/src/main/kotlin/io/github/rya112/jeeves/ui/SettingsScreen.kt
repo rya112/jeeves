@@ -59,8 +59,8 @@ fun SettingsScreen(
             .padding(horizontal = 20.dp, vertical = 18.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        SectionTitle("Só lê, nunca muda nada")
-        Text("Para criar ou concluir, use os apps do Google. Os dados ficam neste celular.")
+        SectionTitle("Só lê o Google, nunca muda nada lá")
+        Text("Para criar ou concluir compromissos e tarefas, use os apps do Google. O que você lança em Finanças fica só neste celular.")
     }
     Version()
 }

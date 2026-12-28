@@ -1,6 +1,6 @@
 # Arquitetura: um leitor local no Android
 
-O Jeeves é um assistente pessoal. A primeira versão mostra a agenda e as tarefas do Google do dia, avisa de manhã e à noite, e só lê.
+O Jeeves é um assistente pessoal. A primeira versão mostra a agenda e as tarefas do Google do dia, avisa de manhã e à noite, e só lê o Google.
 
 Ele nasceu em 22 de dezembro de 2026 do código do [My Board](https://github.com/rya112/my-board), um app web dentro do Android, e no dia seguinte foi reescrito em Kotlin nativo.
 
@@ -29,11 +29,11 @@ O código se divide em dois módulos:
 
 ## Dados próprios
 
-O controle financeiro está em construção ([#3](https://github.com/rya112/jeeves/issues/3)); ainda não há tela para ele. Os lançamentos são da pessoa e não existem em outro lugar. Por isso, o arquivo deles (`finances.json`) segue regras mais rígidas que os outros dois:
+O controle financeiro está em construção ([#3](https://github.com/rya112/jeeves/issues/3)) e por enquanto tem só a [aba de lançamentos](finances.md). Os lançamentos são da pessoa e não existem em outro lugar. Por isso, o arquivo deles (`finances.json`) segue regras mais rígidas que os outros dois:
 
 - **Ausente, ilegível e de versão mais nova são casos diferentes.** Só o primeiro começa do zero.
 - **O que não foi lido por inteiro nunca é sobrescrito.** Um campo desconhecido já basta para o app recusar o arquivo e deixá-lo como está.
-- **Só conta como salvo o que foi gravado.** Cada mudança vai para um segundo arquivo, que só substitui o primeiro quando está completo. Se falhar, vale o anterior, e o app recebe o motivo.
+- **Só conta como salvo o que foi gravado.** Cada mudança vai para um segundo arquivo, que só substitui o primeiro quando está completo. Se falhar, vale o anterior, e o app diz o motivo.
 - **O formato tem versão.** Qualquer mudança nele, mesmo um campo novo, aumenta o número.
 - **Os valores são centavos inteiros**, sem arredondamento.
 
@@ -53,7 +53,7 @@ Como os dados são protegidos no celular e no caminho está em [segurança](secu
 
 ## Princípios
 
-1. **Só leitura.** O app não pede ao Google a permissão de mudar a agenda ou as tarefas, nem ao Android o acesso ao calendário do celular.
+1. **Do Google, só leitura.** O app não pede ao Google a permissão de mudar a agenda ou as tarefas, nem ao Android o acesso ao calendário do celular.
 2. **Os dados são da pessoa.** Nada de telemetria ou anúncios.
 3. **Permissão na hora do uso.** O Google e as notificações começam desligados, e cada pedido vem com o motivo.
 4. **Dizer o que não sabe.** Sem conexão, o app mostra a última leitura com a data dela, e não finge que está em dia.

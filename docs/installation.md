@@ -33,7 +33,7 @@ O app abre na tela **Hoje**. Toque em **Vincular Google**, escolha a conta e dei
 
 Em **Ajustes**, dá para ligar o resumo da manhã e o check-in da noite.
 
-O app só lê. Para criar, mudar ou concluir, use os apps do Google.
+Do Google, o app só lê. Para criar, mudar ou concluir compromissos e tarefas, use os apps do Google.
 
 ## Atualizar
 

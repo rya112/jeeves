@@ -1,0 +1,69 @@
+package io.github.rya112.jeeves.core
+
+import java.time.YearMonth
+
+/** The ready-made categories. An entry stores the `id`, which therefore never changes. */
+enum class Category(
+    val id: String,
+    val label: String,
+    val kind: EntryKind,
+) {
+    GROCERIES("groceries", "Mercado", EntryKind.EXPENSE),
+    EATING_OUT("eating_out", "Comer fora", EntryKind.EXPENSE),
+    HOME("home", "Casa", EntryKind.EXPENSE),
+    TRANSPORT("transport", "Transporte", EntryKind.EXPENSE),
+    HEALTH("health", "Saúde", EntryKind.EXPENSE),
+    LEISURE("leisure", "Lazer", EntryKind.EXPENSE),
+    SHOPPING("shopping", "Compras", EntryKind.EXPENSE),
+    OTHER_EXPENSE("other_expense", "Outros gastos", EntryKind.EXPENSE),
+    SALARY("salary", "Salário", EntryKind.INCOME),
+    OTHER_INCOME("other_income", "Outras receitas", EntryKind.INCOME),
+}
+
+fun categoriesOf(kind: EntryKind): List<Category> = Category.entries.filter { it.kind == kind }
+
+/** A category this version does not know still shows up, as "other". */
+val Entry.categoryLabel: String
+    get() =
+        Category.entries.find { it.id == category }?.label
+            ?: if (kind == EntryKind.EXPENSE) Category.OTHER_EXPENSE.label else Category.OTHER_INCOME.label
+
+/** What one month shows. */
+data class MonthEntries(
+    /** Latest day first; within a day, the last one added first. */
+    val entries: List<Entry>,
+    val spent: Long,
+    val received: Long,
+)
+
+fun entriesOfMonth(
+    entries: List<Entry>,
+    month: YearMonth,
+): MonthEntries {
+    val ofMonth = entries.filter { YearMonth.from(it.day) == month }
+
+    fun total(kind: EntryKind) = ofMonth.filter { it.kind == kind }.sumOf { it.cents }
+    return MonthEntries(ofMonth.reversed().sortedByDescending { it.day }, total(EntryKind.EXPENSE), total(EntryKind.INCOME))
+}
+
+/** "R$ 1.234,56", with a space that does not break the line. */
+fun formatCents(cents: Long): String {
+    val reais = (cents / 100).toString()
+    val grouped =
+        reais
+            .reversed()
+            .chunked(3)
+            .joinToString(".")
+            .reversed()
+    return "R$\u00A0$grouped,${(cents % 100).toString().padStart(2, '0')}"
+}
+
+/**
+ * The amount in a field that fills from the cents, as in the banks' apps: typing 1, 2, 3 gives 0,01,
+ * 0,12, 1,23. `null` if it is too much.
+ */
+fun centsFromTyping(text: String): Long? {
+    val digits = text.filter { it in '0'..'9' }.trimStart('0')
+    if (digits.isEmpty()) return 0
+    return digits.toLongOrNull()?.takeIf { it <= MAX_CENTS }
+}

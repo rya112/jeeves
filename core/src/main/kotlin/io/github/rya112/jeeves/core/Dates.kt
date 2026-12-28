@@ -2,6 +2,7 @@ package io.github.rya112.jeeves.core
 
 import java.time.LocalDate
 import java.time.LocalTime
+import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 
 private val WEEKDAYS = listOf("seg", "ter", "qua", "qui", "sex", "sáb", "dom")
@@ -29,6 +30,9 @@ fun shortDay(day: LocalDate): String = "${WEEKDAYS[day.dayOfWeek.ordinal]} ${day
 
 /** "Terça, 22 de dezembro", for headings. */
 fun longDay(day: LocalDate): String = "${LONG_WEEKDAYS[day.dayOfWeek.ordinal]}, ${day.dayOfMonth} de ${MONTHS[day.monthValue - 1]}"
+
+/** "Dezembro de 2026". */
+fun monthLabel(month: YearMonth): String = "${MONTHS[month.monthValue - 1].replaceFirstChar(Char::uppercase)} de ${month.year}"
 
 /** "08/12". */
 fun dayAndMonth(day: LocalDate): String = day.format(DAY_AND_MONTH)

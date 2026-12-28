@@ -1,6 +1,6 @@
 # Jeeves
 
-Um assistente pessoal para Android, em Kotlin. Por enquanto, ele reúne os compromissos e as tarefas do Google do dia e avisa de manhã e à noite. **Só lê:** não muda nada na sua agenda nem nas suas tarefas. Sem servidor e sem rastreamento.
+Um assistente pessoal para Android, em Kotlin. Por enquanto, ele reúne os compromissos e as tarefas do Google do dia e avisa de manhã e à noite. **Do Google, só lê:** não muda nada na sua agenda nem nas suas tarefas. Sem servidor e sem rastreamento.
 
 ## O que faz
 
@@ -8,8 +8,9 @@ Um assistente pessoal para Android, em Kotlin. Por enquanto, ele reúne os compr
 - **Tarefas:** as tarefas abertas do Google Tarefas.
 - **Um vínculo só:** a agenda e as tarefas vêm juntas, com o login do Android ([docs/google-account.md](docs/google-account.md)).
 - **Avisos:** resumo da manhã e check-in da noite, agendados no próprio celular ([docs/reminders.md](docs/reminders.md)).
+- **Finanças** (em construção, só no APK de teste): gastos e receitas, guardados só no celular ([docs/finances.md](docs/finances.md)).
 
-Para criar, mudar ou concluir, use os apps do Google.
+Para criar, mudar ou concluir compromissos e tarefas, use os apps do Google.
 
 ## Instalar
 
