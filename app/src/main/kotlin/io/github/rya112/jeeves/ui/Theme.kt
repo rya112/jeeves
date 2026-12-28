@@ -30,6 +30,9 @@ private val Light =
         onPrimary = Color.White,
         primaryContainer = Color(0xFFF3D3DD),
         onPrimaryContainer = Color(0xFF1B1620),
+        // The chosen option of a group.
+        secondaryContainer = Color(0xFFF3D3DD),
+        onSecondaryContainer = Color(0xFF1B1620),
         background = Color.White,
         onBackground = Color(0xFF1B1620),
         surface = Color.White,
@@ -47,6 +50,9 @@ private val Dark =
         onPrimary = Color(0xFF2B0A17),
         primaryContainer = Color(0xFF5D1A32),
         onPrimaryContainer = Color(0xFFF6F1F6),
+        // The chosen option of a group.
+        secondaryContainer = Color(0xFF5D1A32),
+        onSecondaryContainer = Color(0xFFF6F1F6),
         background = Color(0xFF161218),
         onBackground = Color(0xFFF6F1F6),
         surface = Color(0xFF161218),
