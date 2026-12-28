@@ -217,7 +217,11 @@ app_sh 'rm no_backup/finances.json'
 tap 'text="Tentar de novo"' && wait_for 'Nenhum lançamento neste mês' || fail "Trying again did not read the file again."
 
 # The lock, with a PIN on the phone.
+# The app notices it when it is shown again, as after creating one in Android's settings.
+adb shell input keyevent HOME
+sleep 1
 adb shell locksettings set-pin 1234 >/dev/null
+open_app
 tap 'text="Ajustes"' && scroll_to '^Proteger Finanças$' && tap 'text="Proteger Finanças"' || fail "The protection could not be turned on."
 type_pin() { adb shell input text 1234 && adb shell input keyevent ENTER; }
 tap 'text="Finanças"' && wait_for '^Finanças do Jeeves$' || fail "Finances opened without asking who it is."
