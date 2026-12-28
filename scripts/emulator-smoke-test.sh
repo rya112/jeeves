@@ -389,10 +389,13 @@ adb shell am force-stop "$package"
 late_time=$(adb shell 'date -d "@$(($(date +%s) - 120))" +%FT%H:%M' | tr -d '\r')
 echo "{\"reminders\":{\"enabled\":true,\"morning\":\"${late_time#*T}\",\"evening\":null},\"scheduled\":\"$late_time\"}" | app_write no_backup/settings.json
 summaries() { adb shell dumpsys notification --noredact | grep -c 'Bom dia' || true; }
+# Forcing the app to stop also takes its notification away, but not at once.
+sleep 3
 before=$(summaries)
 open_app
 late=false
-for _ in $(seq 1 30); do
+# Android may take until the next minute, or some more.
+for _ in $(seq 1 60); do
   if [ "$(summaries)" -gt "$before" ]; then late=true; break; fi
   sleep 2
 done

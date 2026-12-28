@@ -75,7 +75,8 @@ class ReminderReceiver : BroadcastReceiver() {
     ) {
         val model = (context.applicationContext as JeevesApp).model
         val at = intent.getStringExtra(EXTRA_AT)?.let(LocalDateTime::parse)
-        val first = model.reminderWentOff(at)
+        // After a restart, what was not told yet still is; Android 15 also says so after a forced stop.
+        val first = at != null && model.reminderWentOff(at)
         if (at == null || !first || at.toLocalDate() != LocalDate.now() || !canNotify(context)) {
             model.scheduleReminder()
             return

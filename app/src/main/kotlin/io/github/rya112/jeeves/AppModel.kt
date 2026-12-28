@@ -332,12 +332,12 @@ class AppModel(
     }
 
     /**
-     * The alarm of that time went off, or (`null`) something undid it: either way, none is late anymore.
-     * `false` if that reminder already went out: setting a late alarm again can make it go off twice.
+     * The alarm of that time went off, so it is not late anymore. `false` if that reminder already went
+     * out: setting a late alarm again can make it go off twice.
      */
-    fun reminderWentOff(at: LocalDateTime?): Boolean {
+    fun reminderWentOff(at: LocalDateTime): Boolean {
         val first = at != lastWentOff
-        if (at != null) lastWentOff = at
+        lastWentOff = at
         rememberScheduled(null)
         return first
     }
