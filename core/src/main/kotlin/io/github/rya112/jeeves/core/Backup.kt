@@ -160,8 +160,14 @@ fun Backup.summary(): String {
     val entries = finances.entries
     val count = if (entries.size == 1) "1 lançamento" else "${entries.size} lançamentos"
     val period = if (entries.isEmpty()) "" else ", de ${fullDate(entries.minOf { it.day })} a ${fullDate(entries.maxOf { it.day })}"
-    val recurring = if (finances.recurring.isEmpty()) "" else " Inclui a renda e as contas fixas."
-    return "Backup de ${fullDate(created)}, com $count$period.$recurring"
+    val plan =
+        when {
+            finances.recurring.isEmpty() && finances.limits.isEmpty() -> ""
+            finances.limits.isEmpty() -> " Inclui a renda e as contas fixas."
+            finances.recurring.isEmpty() -> " Inclui os limites."
+            else -> " Inclui a renda, as contas fixas e os limites."
+        }
+    return "Backup de ${fullDate(created)}, com $count$period.$plan"
 }
 
 /** What the app remembers about the backups; the files themselves are the person's. */

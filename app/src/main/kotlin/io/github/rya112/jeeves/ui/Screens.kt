@@ -66,6 +66,7 @@ enum class Screen {
     ENTRY,
     RECURRING,
     RECURRING_ITEM,
+    LIMIT,
     BACKUP,
     SETTINGS,
     GOOGLE,
@@ -88,7 +89,7 @@ private fun tabOf(screen: Screen): Tab =
     when (screen) {
         Screen.TODAY -> Tab.TODAY
         Screen.TASKS -> Tab.TASKS
-        Screen.FINANCES, Screen.ENTRY, Screen.RECURRING, Screen.RECURRING_ITEM, Screen.BACKUP -> Tab.FINANCES
+        Screen.FINANCES, Screen.ENTRY, Screen.RECURRING, Screen.RECURRING_ITEM, Screen.LIMIT, Screen.BACKUP -> Tab.FINANCES
         Screen.SETTINGS, Screen.GOOGLE, Screen.REMINDERS -> Tab.SETTINGS
     }
 
@@ -99,13 +100,13 @@ fun JeevesScreens(
 ) = JeevesTheme {
     var screen by rememberSaveable { mutableStateOf(Screen.TODAY) }
     var month by rememberSaveable { mutableStateOf(YearMonth.from(model.now)) }
-    // The entry, or the bill or income, being added or changed.
+    // The entry, the bill or income, or the category of the limit, being added or changed.
     var openId by rememberSaveable { mutableStateOf("") }
     var newKind by rememberSaveable { mutableStateOf(EntryKind.EXPENSE) }
     // What was typed survives the lock: leaving to look something up must not lose it.
     val drafts = rememberSaveableStateHolder()
     val go = { to: Screen ->
-        if (to != Screen.ENTRY && to != Screen.RECURRING_ITEM) drafts.removeState(openId)
+        if (to != Screen.ENTRY && to != Screen.RECURRING_ITEM && to != Screen.LIMIT) drafts.removeState(openId)
         screen = to
     }
     val open = { to: Screen, id: String ->
@@ -126,7 +127,7 @@ fun JeevesScreens(
     val locked = finances && model.lock.closed
     HideFromCaptures(finances && model.settings.finances.protect)
     BackHandler(enabled = screen != Screen.TODAY) {
-        val parent = if (screen == Screen.RECURRING_ITEM) Screen.RECURRING else tabOf(screen).screen
+        val parent = if (screen == Screen.RECURRING_ITEM || screen == Screen.LIMIT) Screen.RECURRING else tabOf(screen).screen
         go(if (screen == parent) Screen.TODAY else parent)
     }
     // Whoever only uses the bills also has a day to see.
@@ -205,6 +206,7 @@ fun JeevesScreens(
                                     open(Screen.RECURRING_ITEM, UUID.randomUUID().toString())
                                 },
                                 edit = { open(Screen.RECURRING_ITEM, it.id) },
+                                editLimit = { open(Screen.LIMIT, it.id) },
                                 close = { go(Screen.FINANCES) },
                             )
                         }
@@ -213,6 +215,12 @@ fun JeevesScreens(
                     Screen.RECURRING_ITEM -> {
                         drafts.SaveableStateProvider(openId) {
                             Page { RecurringItemScreen(model, openId, newKind, close = { go(Screen.RECURRING) }) }
+                        }
+                    }
+
+                    Screen.LIMIT -> {
+                        drafts.SaveableStateProvider(openId) {
+                            Page { LimitScreen(model, openId, close = { go(Screen.RECURRING) }) }
                         }
                     }
 

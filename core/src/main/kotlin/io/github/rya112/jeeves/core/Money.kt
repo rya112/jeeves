@@ -24,9 +24,14 @@ fun categoriesOf(kind: EntryKind): List<Category> = Category.entries.filter { it
 
 /** A category this version does not know still shows up, as "other". */
 val Entry.categoryLabel: String
-    get() =
-        Category.entries.find { it.id == category }?.label
-            ?: if (kind == EntryKind.EXPENSE) Category.OTHER_EXPENSE.label else Category.OTHER_INCOME.label
+    get() = labelOf(category, kind)
+
+internal fun labelOf(
+    category: String,
+    kind: EntryKind,
+): String =
+    Category.entries.find { it.id == category }?.label
+        ?: if (kind == EntryKind.EXPENSE) Category.OTHER_EXPENSE.label else Category.OTHER_INCOME.label
 
 /** What one month shows. */
 data class MonthEntries(

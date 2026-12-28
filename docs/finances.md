@@ -1,6 +1,6 @@
 # Finanças
 
-> Em construção ([#3](https://github.com/rya112/jeeves/issues/3)): ainda faltam os limites por categoria e a importação de extrato.
+> Em construção ([#3](https://github.com/rya112/jeeves/issues/3)): ainda falta a importação de extrato.
 
 A aba **Finanças** guarda o que a pessoa gasta e recebe. Ela funciona sem o Google vinculado, sem internet e sem configurar nada.
 
@@ -18,7 +18,7 @@ A aba mostra um mês por vez, com o total de gastos e de receitas; as setas troc
 
 ## Quanto resta no mês
 
-É opcional, e dá para completar depois. Toque em **Informar renda e contas fixas** e cadastre:
+É opcional, e dá para completar depois. Toque em **Renda, contas fixas e limites** e cadastre:
 
 - a **renda**, com o valor e o dia em que ela entra;
 - as **contas fixas**, com nome, valor e dia do vencimento. Dia 31 vale o último dia nos meses mais curtos.
@@ -30,6 +30,16 @@ No topo da aba aparece **Resta**: o que entra no mês (recebido e a receber), me
 - As contas que vencem no dia ou estão atrasadas aparecem na tela Hoje e nos [avisos](reminders.md#contas-fixas), só em número.
 - Se você já lançou a conta deste mês à mão, escolha começar no próximo, para não contar duas vezes.
 - Mudar ou apagar uma conta fixa não altera os meses já pagos. Nos meses não pagos, inclusive passados, vale o valor novo.
+
+## Limites por categoria
+
+Também opcionais. Em **Renda, contas fixas e limites**, toque em uma categoria e digite o máximo para gastar nela por mês. A aba passa a mostrar quanto foi usado e quanto resta, e avisa com texto:
+
+- a partir de 80%, "Perto do limite";
+- com o valor exato, "Chegou ao limite";
+- acima dele, "Passou R$ 50,00 do limite".
+
+O limite vale do mês em que foi definido em diante, até ser mudado ou tirado; os meses anteriores ficam como estavam. Contas fixas só contam no limite da categoria depois de pagas. O app não impede nenhum lançamento.
 
 ## Proteção
 
@@ -50,7 +60,7 @@ O backup é um arquivo cifrado com uma senha que só a pessoa sabe. Ele fica ond
 **Restaurar:** no mesmo lugar, toque em **Escolher arquivo** e digite a senha. O app mostra a data e quantos lançamentos há no backup, e só troca os dados do celular depois da confirmação.
 
 - **Sem a senha, não há como recuperar o backup.** O app não a guarda.
-- Restaurar **substitui** os lançamentos, a renda e as contas fixas do celular; não junta os dois.
+- Restaurar **substitui** os lançamentos, a renda, as contas fixas e os limites do celular; não junta os dois.
 - O app diz quando foi o último backup e lembra de fazer outro depois de uma semana com mudanças. Ele não sabe se o arquivo ainda existe.
 
 **Apagar dados de finanças**, na mesma tela, apaga tudo do celular. Os arquivos de backup continuam onde estão.
@@ -70,4 +80,4 @@ O backup é um arquivo cifrado com uma senha que só a pessoa sabe. Ele fica ond
 - **O backup é manual:** o que foi lançado depois do último se perde com o celular ou ao desinstalar o app.
 - As categorias são fixas, e só há reais.
 
-Como o arquivo é protegido contra perda está em [arquitetura](architecture.md#dados-próprios). As regras ficam em `core` (`Finance.kt`, `Money.kt`, `Recurring.kt` e `Backup.kt`); as telas, em `FinancesScreen.kt`, `EntryScreen.kt`, `RecurringScreens.kt`, `BackupScreen.kt` e `LockScreen.kt`. A cifra está em [segurança](security.md#o-backup-das-finanças).
+Como o arquivo é protegido contra perda está em [arquitetura](architecture.md#dados-próprios). As regras ficam em `core` (`Finance.kt`, `Money.kt`, `Recurring.kt`, `Limits.kt` e `Backup.kt`); as telas, em `FinancesScreen.kt`, `EntryScreen.kt`, `RecurringScreens.kt`, `BackupScreen.kt` e `LockScreen.kt`. A cifra está em [segurança](security.md#o-backup-das-finanças).

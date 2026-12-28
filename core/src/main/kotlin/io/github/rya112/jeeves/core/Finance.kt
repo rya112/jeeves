@@ -45,9 +45,10 @@ data class Entry(
 data class Finances(
     val entries: List<Entry> = emptyList(),
     val recurring: List<Recurring> = emptyList(),
+    val limits: List<Limit> = emptyList(),
 ) {
     val isEmpty: Boolean
-        get() = entries.isEmpty() && recurring.isEmpty()
+        get() = entries.isEmpty() && recurring.isEmpty() && limits.isEmpty()
 
     /** Adds the entry, or replaces the one with the same id. */
     fun with(entry: Entry): Finances = copy(entries = entries.with(entry) { it.id })
@@ -95,9 +96,9 @@ sealed interface StoredFinances {
 
 /**
  * Any change to the format, even a new field, needs a new version: older apps then refuse the file.
- * 1: the entries. 2: also the recurring items.
+ * 1: the entries. 2: also the recurring items. 3: also the limits.
  */
-private const val FORMAT_VERSION = 2L
+private const val FORMAT_VERSION = 3L
 
 internal fun financesToJson(
     finances: Finances,
@@ -131,6 +132,16 @@ internal fun financesToJson(
                 }
             }
         }
+        if (version < 3) return@buildJsonObject
+        putJsonArray("limits") {
+            for (l in finances.limits) {
+                addJsonObject {
+                    put("category", l.category)
+                    put("cents", l.cents)
+                    put("from", l.from.toString())
+                }
+            }
+        }
     }
 
 internal fun parseFinances(text: String): StoredFinances =
@@ -144,13 +155,15 @@ internal fun parseFinances(stored: JsonObject): StoredFinances {
         Finances(
             entries = stored.objects("entries").map { parseEntry(it) ?: return unreadable },
             recurring = stored.objects("recurring").map { parseRecurring(it) ?: return unreadable },
+            limits = stored.objects("limits").map { parseLimit(it) ?: return unreadable },
         )
     // Writing it again must give the same content: otherwise something in the file was not understood.
     val complete =
         version >= 1 &&
             financesToJson(finances, version) == stored &&
             finances.entries.distinctBy { it.id }.size == finances.entries.size &&
-            finances.recurring.distinctBy { it.id }.size == finances.recurring.size
+            finances.recurring.distinctBy { it.id }.size == finances.recurring.size &&
+            finances.limits.distinctBy { it.category to it.from }.size == finances.limits.size
     return if (complete) StoredFinances.Loaded(finances) else unreadable
 }
 
@@ -178,6 +191,17 @@ private fun parseRecurring(r: JsonObject): Recurring? =
             kind = EntryKind.entries.find { it.name == r.text("kind") } ?: return null,
             category = r.text("category") ?: return null,
             from = parseOrNull(r.text("from"), YearMonth::parse) ?: return null,
+        )
+    } catch (_: IllegalArgumentException) {
+        null
+    }
+
+private fun parseLimit(l: JsonObject): Limit? =
+    try {
+        Limit(
+            category = l.text("category") ?: return null,
+            cents = l.number("cents"),
+            from = parseOrNull(l.text("from"), YearMonth::parse) ?: return null,
         )
     } catch (_: IllegalArgumentException) {
         null

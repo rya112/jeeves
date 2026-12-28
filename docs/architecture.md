@@ -29,7 +29,7 @@ O código se divide em dois módulos:
 
 ## Dados próprios
 
-O controle financeiro está em construção ([#3](https://github.com/rya112/jeeves/issues/3)) e por enquanto tem os [lançamentos, a renda e as contas fixas](finances.md). Esses dados são da pessoa e não existem em outro lugar. Por isso, o arquivo deles (`finances.json`) segue regras mais rígidas que os outros dois:
+O controle financeiro está em construção ([#3](https://github.com/rya112/jeeves/issues/3)) e por enquanto tem os [lançamentos, a renda, as contas fixas e os limites](finances.md). Esses dados são da pessoa e não existem em outro lugar. Por isso, o arquivo deles (`finances.json`) segue regras mais rígidas que os outros dois:
 
 - **Ausente, ilegível e de versão mais nova são casos diferentes.** Só o primeiro começa do zero.
 - **O que não foi lido por inteiro nunca é sobrescrito**, a não ser que a pessoa restaure um backup ou apague tudo, com confirmação. Um campo desconhecido já basta para o app recusar o arquivo e deixá-lo como está.
