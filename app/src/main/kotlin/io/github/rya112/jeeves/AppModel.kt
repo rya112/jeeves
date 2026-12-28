@@ -25,6 +25,8 @@ import io.github.rya112.jeeves.core.Settings
 import io.github.rya112.jeeves.core.StoredFinances
 import io.github.rya112.jeeves.core.StoredGoogle
 import io.github.rya112.jeeves.core.composeReminder
+import io.github.rya112.jeeves.core.reminderTimes
+import io.github.rya112.jeeves.core.reminderToSchedule
 import io.github.rya112.jeeves.core.settle
 import io.github.rya112.jeeves.core.withImport
 import io.github.rya112.jeeves.core.withLimit
@@ -103,6 +105,7 @@ class AppModel(
 
     private var readAgain = false
     private var reading: Job? = null
+    private var lastWentOff: LocalDateTime? = null
     private var googleScreen: CompletableDeferred<ActivityResult>? = null
 
     init {
@@ -311,10 +314,39 @@ class AppModel(
         scheduleReminder()
     }
 
-    fun scheduleReminder() = scheduleNextReminder(context, store)
+    fun scheduleReminder() {
+        val next =
+            if (canNotify(context)) {
+                reminderToSchedule(settings, google, finances, LocalDateTime.now(), ZoneId.systemDefault())
+            } else {
+                null
+            }
+        rememberScheduled(next?.at)
+        setReminderAlarm(context, next)
+    }
+
+    private fun rememberScheduled(at: LocalDateTime?) {
+        if (at == settings.scheduled) return
+        settings = settings.copy(scheduled = at)
+        write { store.save(settings) }
+    }
+
+    /**
+     * The alarm of that time went off, so it is not late anymore. `false` if that reminder already went
+     * out: setting a late alarm again can make it go off twice.
+     */
+    fun reminderWentOff(at: LocalDateTime): Boolean {
+        val first = at != lastWentOff
+        lastWentOff = at
+        rememberScheduled(null)
+        return first
+    }
 
     /** `null` if there is none ahead. */
-    fun nextReminder(): ReminderTime? = upcomingReminders(store).firstOrNull()
+    fun nextReminder(): ReminderTime? = reminderTimesAfter(LocalDateTime.now()).firstOrNull()
+
+    private fun reminderTimesAfter(time: LocalDateTime): List<ReminderTime> =
+        reminderTimes(settings, google, finances, time, ZoneId.systemDefault())
 
     /**
      * Reads from Google for a reminder, with the app closed or open, and tells whether it worked in
@@ -337,7 +369,7 @@ class AppModel(
         at: LocalDateTime,
         fresh: Boolean,
     ): List<Reminder> =
-        upcomingReminders(store, after = at.minusNanos(1))
+        reminderTimesAfter(at.minusNanos(1))
             .takeWhile { it.at == at }
             .mapNotNull { composeReminder(it, settings, google, finances, fresh, ZoneId.systemDefault()) }
 }

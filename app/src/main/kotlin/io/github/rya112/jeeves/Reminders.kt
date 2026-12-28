@@ -12,11 +12,8 @@ import android.content.Intent
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
-import io.github.rya112.jeeves.core.Finances
 import io.github.rya112.jeeves.core.Reminder
 import io.github.rya112.jeeves.core.ReminderTime
-import io.github.rya112.jeeves.core.StoredFinances
-import io.github.rya112.jeeves.core.reminderTimes
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
@@ -30,25 +27,16 @@ private const val EXTRA_AT = "at"
  */
 private const val READ_LIMIT_MS = 15_000L
 
-/** The reminder times still to come, with what is stored. */
-fun upcomingReminders(
-    store: Store,
-    after: LocalDateTime = LocalDateTime.now(),
-): List<ReminderTime> {
-    val finances = (store.finances.load() as? StoredFinances.Loaded)?.finances ?: Finances()
-    return reminderTimes(store.settings(), store.google(), finances, after, ZoneId.systemDefault())
-}
-
 /**
- * Sets the alarm of the next reminder, replacing the previous one. The text is only put together
- * when it goes off, and then the following one is set: no text waits outside the app's files.
+ * Sets the alarm of the next reminder, replacing the previous one; `null` for none. The text is only put
+ * together when it goes off, and then the following one is set: no text waits outside the app's files.
+ * One that is already late goes off as soon as Android lets it.
  */
-fun scheduleNextReminder(
+fun setReminderAlarm(
     context: Context,
-    store: Store,
+    next: ReminderTime?,
 ) {
     val alarms = context.getSystemService(AlarmManager::class.java)
-    val next = if (canNotify(context)) upcomingReminders(store).firstOrNull() else null
     if (next == null) {
         alarms.cancel(alarmIntent(context, null))
         return
@@ -87,7 +75,9 @@ class ReminderReceiver : BroadcastReceiver() {
     ) {
         val model = (context.applicationContext as JeevesApp).model
         val at = intent.getStringExtra(EXTRA_AT)?.let(LocalDateTime::parse)
-        if (at == null || at.toLocalDate() != LocalDate.now() || !canNotify(context)) {
+        // After a restart, what was not told yet still is; Android 15 also says so after a forced stop.
+        val first = at != null && model.reminderWentOff(at)
+        if (at == null || !first || at.toLocalDate() != LocalDate.now() || !canNotify(context)) {
             model.scheduleReminder()
             return
         }
