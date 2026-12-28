@@ -168,8 +168,9 @@ scroll_to '^Escolher onde salvar$' && tap 'text="Escolher onde salvar"' || fail 
 wait_for '^jeeves-financas-.*backup$' || fail "Android did not ask where to save the backup."
 picture 9-save-backup
 tap 'text="(SAVE|Save)"' && wait_for '^Backup salvo' || fail "The backup was not saved."
-backup_file="$(adb shell 'find /sdcard -name "jeeves-financas-*.backup" 2>/dev/null' | tr -d '\r')"
-[ "$(adb shell head -c 8 "$backup_file")" = JEEVESBK ] || fail "The backup is not where it was saved: $backup_file"
+# With the slash: /sdcard is a link, which find does not follow.
+backup_file="$(adb shell 'find /sdcard/ -name "jeeves-financas-*.backup" 2>/dev/null' | tr -d '\r')"
+[ -n "$backup_file" ] && [ "$(adb shell head -c 8 "$backup_file" </dev/null)" = JEEVESBK ] || fail "The backup is not where it was saved: $backup_file"
 if grep -qa salary <<<"$(adb exec-out cat "$backup_file" | tr -d '\0')"; then fail "The backup can be read without the password."; fi
 scroll_to '^Apagar dados de finanças$' && tap 'text="Apagar dados de finanças"' && wait_for '^Apagar todos os dados' || fail "Deleting everything did not ask first."
 adb shell am force-stop "$package"
