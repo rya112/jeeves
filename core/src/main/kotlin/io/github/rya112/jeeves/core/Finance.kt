@@ -12,6 +12,7 @@ import java.nio.file.Files
 import java.nio.file.NoSuchFileException
 import java.nio.file.StandardCopyOption
 import java.time.LocalDate
+import java.time.YearMonth
 
 // The person's own money records. Unlike the last read of Google, nothing here can be rebuilt:
 // reading is strict, and a file that was not fully understood is only replaced if the person asks.
@@ -40,11 +41,29 @@ data class Entry(
     }
 }
 
-/** Adds the entry, or replaces the one with the same id. */
-fun List<Entry>.with(entry: Entry): List<Entry> =
-    if (any { it.id == entry.id }) map { if (it.id == entry.id) entry else it } else this + entry
+/** Everything the person keeps about money. */
+data class Finances(
+    val entries: List<Entry> = emptyList(),
+    val recurring: List<Recurring> = emptyList(),
+) {
+    val isEmpty: Boolean
+        get() = entries.isEmpty() && recurring.isEmpty()
 
-fun List<Entry>.without(id: String): List<Entry> = filter { it.id != id }
+    /** Adds the entry, or replaces the one with the same id. */
+    fun with(entry: Entry): Finances = copy(entries = entries.with(entry) { it.id })
+
+    fun withoutEntry(id: String): Finances = copy(entries = entries.filter { it.id != id })
+
+    fun with(item: Recurring): Finances = copy(recurring = recurring.with(item) { it.id })
+
+    /** The entries of the months already settled stay. */
+    fun withoutRecurring(id: String): Finances = copy(recurring = recurring.filter { it.id != id })
+}
+
+private fun <T> List<T>.with(
+    item: T,
+    id: (T) -> String,
+): List<T> = if (any { id(it) == id(item) }) map { if (id(it) == id(item)) item else it } else this + item
 
 enum class FinanceProblem(
     val message: String,
@@ -65,7 +84,7 @@ sealed interface StoredFinances {
     data object Missing : StoredFinances
 
     data class Loaded(
-        val entries: List<Entry>,
+        val finances: Finances,
     ) : StoredFinances
 
     /** There is a file, and it must stay as it is. */
@@ -74,14 +93,20 @@ sealed interface StoredFinances {
     ) : StoredFinances
 }
 
-/** Any change to the format, even a new field, needs a new version: older apps then refuse the file. */
-private const val FORMAT_VERSION = 1L
+/**
+ * Any change to the format, even a new field, needs a new version: older apps then refuse the file.
+ * 1: the entries. 2: also the recurring items.
+ */
+private const val FORMAT_VERSION = 2L
 
-internal fun financesToJson(entries: List<Entry>): JsonObject =
+internal fun financesToJson(
+    finances: Finances,
+    version: Long = FORMAT_VERSION,
+): JsonObject =
     buildJsonObject {
-        put("version", FORMAT_VERSION)
+        put("version", version)
         putJsonArray("entries") {
-            for (e in entries) {
+            for (e in finances.entries) {
                 addJsonObject {
                     put("id", e.id)
                     put("day", e.day.toString())
@@ -89,6 +114,20 @@ internal fun financesToJson(entries: List<Entry>): JsonObject =
                     put("kind", e.kind.name)
                     put("category", e.category)
                     put("description", e.description)
+                }
+            }
+        }
+        if (version < 2) return@buildJsonObject
+        putJsonArray("recurring") {
+            for (r in finances.recurring) {
+                addJsonObject {
+                    put("id", r.id)
+                    put("name", r.name)
+                    put("cents", r.cents)
+                    put("day", r.day)
+                    put("kind", r.kind.name)
+                    put("category", r.category)
+                    put("from", r.from.toString())
                 }
             }
         }
@@ -101,10 +140,18 @@ internal fun parseFinances(stored: JsonObject): StoredFinances {
     val unreadable = StoredFinances.Refused(FinanceProblem.UNREADABLE)
     val version = stored.number("version") ?: return unreadable
     if (version > FORMAT_VERSION) return StoredFinances.Refused(FinanceProblem.NEWER_VERSION)
-    val entries = stored.objects("entries").map { parseEntry(it) ?: return unreadable }
+    val finances =
+        Finances(
+            entries = stored.objects("entries").map { parseEntry(it) ?: return unreadable },
+            recurring = stored.objects("recurring").map { parseRecurring(it) ?: return unreadable },
+        )
     // Writing it again must give the same content: otherwise something in the file was not understood.
-    val complete = financesToJson(entries) == stored && entries.distinctBy { it.id }.size == entries.size
-    return if (complete) StoredFinances.Loaded(entries) else unreadable
+    val complete =
+        version >= 1 &&
+            financesToJson(finances, version) == stored &&
+            finances.entries.distinctBy { it.id }.size == finances.entries.size &&
+            finances.recurring.distinctBy { it.id }.size == finances.recurring.size
+    return if (complete) StoredFinances.Loaded(finances) else unreadable
 }
 
 private fun parseEntry(e: JsonObject): Entry? =
@@ -116,6 +163,21 @@ private fun parseEntry(e: JsonObject): Entry? =
             kind = EntryKind.entries.find { it.name == e.text("kind") } ?: return null,
             category = e.text("category") ?: return null,
             description = e.text("description"),
+        )
+    } catch (_: IllegalArgumentException) {
+        null
+    }
+
+private fun parseRecurring(r: JsonObject): Recurring? =
+    try {
+        Recurring(
+            id = r.text("id") ?: return null,
+            name = r.text("name") ?: return null,
+            cents = r.number("cents") ?: return null,
+            day = r.number("day")?.takeIf { it in 1..31 }?.toInt() ?: return null,
+            kind = EntryKind.entries.find { it.name == r.text("kind") } ?: return null,
+            category = r.text("category") ?: return null,
+            from = parseOrNull(r.text("from"), YearMonth::parse) ?: return null,
         )
     } catch (_: IllegalArgumentException) {
         null
@@ -140,23 +202,23 @@ class FinanceStore(
      * Changes what is in the file now, and returns it once it is safely stored. Throws [FinanceError],
      * leaving the file as it was.
      */
-    fun update(change: (List<Entry>) -> List<Entry>): List<Entry> {
+    fun update(change: (Finances) -> Finances): Finances {
         val current =
             when (val stored = load()) {
-                StoredFinances.Missing -> emptyList()
-                is StoredFinances.Loaded -> stored.entries
+                StoredFinances.Missing -> Finances()
+                is StoredFinances.Loaded -> stored.finances
                 is StoredFinances.Refused -> throw FinanceError(stored.problem)
             }
         return change(current).also(::replace)
     }
 
     /**
-     * Puts these entries in the place of whatever is there, even a file that could not be read: only
+     * Puts these records in the place of whatever is there, even a file that could not be read: only
      * for when the person asks for that. Throws [FinanceError], leaving the file as it was.
      */
-    fun replace(entries: List<Entry>) {
+    fun replace(finances: Finances) {
         try {
-            write(financesToJson(entries).toString())
+            write(financesToJson(finances).toString())
         } catch (e: IOException) {
             newFile.delete()
             throw FinanceError(FinanceProblem.NOT_SAVED, e)

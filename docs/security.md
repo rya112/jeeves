@@ -6,7 +6,7 @@ O que o Jeeves protege, como, e o que fica de fora. Para avisar sobre uma falha,
 
 - **O acesso à conta Google** (o token). O mais importante, e limitado: as três permissões são só de leitura.
 - **A última leitura**: títulos e horários dos eventos, títulos e datas das tarefas e nomes dos calendários.
-- **Os dados de finanças** (em construção): valores, datas, categorias e descrições. Não podem ser relidos de outro lugar, então perdê-los também é um risco ([como são guardados](architecture.md#dados-próprios)).
+- **Os dados de finanças** (em construção): valores, datas, categorias, descrições, renda e contas fixas. Não podem ser relidos de outro lugar, então perdê-los também é um risco ([como são guardados](architecture.md#dados-próprios)).
 - **O próprio app**: que o APK instalado seja o que saiu deste código.
 
 ## O acesso ao Google

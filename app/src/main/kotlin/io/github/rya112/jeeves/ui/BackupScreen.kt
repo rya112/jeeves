@@ -65,7 +65,7 @@ fun BackupScreen(
     LinkText("← Finanças", color = MaterialTheme.colorScheme.onSurfaceVariant, onClick = close)
     Title("Backup")
     // What is on the screen before this one says why, if the records cannot be read.
-    if (!model.financesRefused) Text(backupStatus(model.settings.backup, model.entries.isNotEmpty(), today).text)
+    if (!model.financesRefused) Text(backupStatus(model.settings.backup, !model.finances.isEmpty, today).text)
     if (backups.saved) Text("Backup salvo.", Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = Type.strong)
     backups.problem?.let { Problem(it.message) }
     var failed by rememberSaveable { mutableStateOf(false) }
@@ -73,15 +73,15 @@ fun BackupScreen(
 
     when (val step = backups.step) {
         BackupStep.Idle -> {
-            if (!model.financesRefused && model.entries.isNotEmpty()) {
-                MakeBackup { password -> ask { backups.seal(Backup(today, model.entries), password) } }
+            if (!model.financesRefused && !model.finances.isEmpty) {
+                MakeBackup { password -> ask { backups.seal(Backup(today, model.finances), password) } }
             }
             Card {
                 SectionTitle("Restaurar")
                 Text("Escolha o arquivo do backup. Antes de mudar algo, o Jeeves mostra o que há nele.")
                 SecondaryButton("Escolher arquivo", Modifier.fillMaxWidth(), onClick = choose)
             }
-            if (model.financesRefused || model.entries.isNotEmpty()) DeleteAll { failed = !model.deleteFinances() }
+            if (model.financesRefused || !model.finances.isEmpty) DeleteAll { failed = !model.deleteFinances() }
         }
 
         BackupStep.Working, is BackupStep.Sealed -> {
@@ -98,8 +98,10 @@ fun BackupScreen(
                 Text(step.backup.summary())
                 if (model.financesRefused) {
                     Text("Ele entra no lugar do arquivo que não pôde ser lido.")
-                } else if (model.entries.isNotEmpty()) {
-                    Text("Os lançamentos que estão neste celular (${model.entries.size}) serão substituídos. Não dá para desfazer.")
+                } else if (!model.finances.isEmpty) {
+                    Text(
+                        "Os dados que estão neste celular (lançamentos: ${model.finances.entries.size}) serão substituídos. Não dá para desfazer.",
+                    )
                 }
                 PrimaryButton("Restaurar") {
                     failed = !model.restore(step.backup)
@@ -122,7 +124,7 @@ private fun MakeBackup(make: (String) -> Unit) =
         val again = remember { TextFieldState() }
         var visible by remember { mutableStateOf(false) }
         SectionTitle("Fazer backup")
-        Text("O Jeeves cifra os lançamentos com uma senha, e você escolhe onde guardar o arquivo, no Google Drive por exemplo.")
+        Text("O Jeeves cifra os dados com uma senha, e você escolhe onde guardar o arquivo, no Google Drive por exemplo.")
         Text("Sem a senha, ninguém abre o backup, nem o Jeeves. Se você a esquecer, não há como recuperar.", style = Type.strong)
         PasswordField("Senha do backup", password, visible)
         PasswordField("Repita a senha", again, visible)

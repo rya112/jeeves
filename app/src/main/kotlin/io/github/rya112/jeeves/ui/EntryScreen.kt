@@ -37,6 +37,7 @@ import io.github.rya112.jeeves.core.categoriesOf
 import io.github.rya112.jeeves.core.centsFromTyping
 import io.github.rya112.jeeves.core.dateLabel
 import io.github.rya112.jeeves.core.formatCents
+import io.github.rya112.jeeves.core.settlesRecurring
 import java.time.LocalDate
 
 private const val MAX_DESCRIPTION = 60
@@ -49,7 +50,7 @@ fun EntryScreen(
     close: (LocalDate?) -> Unit,
 ) {
     val today = model.now.toLocalDate()
-    val stored = remember(id) { model.entries.find { it.id == id } }
+    val stored = remember(id) { model.finances.entries.find { it.id == id } }
     var kind by rememberSaveable { mutableStateOf(stored?.kind ?: EntryKind.EXPENSE) }
     var cents by rememberSaveable { mutableStateOf(stored?.cents ?: 0L) }
     var category by rememberSaveable { mutableStateOf(stored?.category) }
@@ -59,9 +60,11 @@ fun EntryScreen(
 
     LinkText("← Finanças", color = MaterialTheme.colorScheme.onSurfaceVariant) { close(null) }
     Title(if (stored == null) "Novo lançamento" else "Editar lançamento")
-    Choices(EntryKind.entries, kind, { if (it == EntryKind.EXPENSE) "Gasto" else "Receita" }) {
-        if (it != kind) category = null
-        kind = it
+    if (stored?.settlesRecurring != true) {
+        Choices(EntryKind.entries, kind, { if (it == EntryKind.EXPENSE) "Gasto" else "Receita" }) {
+            if (it != kind) category = null
+            kind = it
+        }
     }
     AmountField(cents, focus = stored == null) { cents = it }
     Section("Categoria") {
@@ -94,7 +97,7 @@ fun EntryScreen(
         }
         if (cents == 0L || chosen == null) Hint("Para salvar, informe o valor e a categoria.")
         if (stored != null) {
-            DeleteButton {
+            DeleteButton("Apagar este lançamento?", "Não dá para desfazer.", "Apagar lançamento") {
                 failed = !model.deleteEntry(id)
                 if (!failed) close(null)
             }
@@ -105,7 +108,7 @@ fun EntryScreen(
 
 /** Fills from the cents, so there is no comma to type; the cursor stays at the end. */
 @Composable
-private fun AmountField(
+fun AmountField(
     cents: Long,
     focus: Boolean,
     onChange: (Long) -> Unit,
@@ -126,7 +129,7 @@ private fun AmountField(
 
 /** One option out of a few, all in sight. */
 @Composable
-private fun <T> Choices(
+fun <T> Choices(
     options: List<T>,
     selected: T?,
     label: (T) -> String,
@@ -143,8 +146,13 @@ private fun <T> Choices(
 }
 
 @Composable
-private fun DeleteButton(delete: () -> Unit) {
+fun DeleteButton(
+    question: String,
+    consequence: String,
+    action: String,
+    delete: () -> Unit,
+) {
     var asking by rememberSaveable { mutableStateOf(false) }
     SecondaryButton("Apagar", Modifier.fillMaxWidth()) { asking = true }
-    if (asking) Confirm("Apagar este lançamento?", "Não dá para desfazer.", "Apagar lançamento", { asking = false }, delete)
+    if (asking) Confirm(question, consequence, action, { asking = false }, delete)
 }

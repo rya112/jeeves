@@ -6,29 +6,39 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import io.github.rya112.jeeves.AppModel
 import io.github.rya112.jeeves.core.Entry
 import io.github.rya112.jeeves.core.EntryKind
+import io.github.rya112.jeeves.core.MonthItem
 import io.github.rya112.jeeves.core.backupStatus
 import io.github.rya112.jeeves.core.categoryLabel
 import io.github.rya112.jeeves.core.dateLabel
 import io.github.rya112.jeeves.core.entriesOfMonth
 import io.github.rya112.jeeves.core.formatCents
 import io.github.rya112.jeeves.core.monthLabel
+import io.github.rya112.jeeves.core.monthSummary
+import io.github.rya112.jeeves.core.status
 import java.time.LocalDate
 import java.time.YearMonth
 
@@ -40,6 +50,7 @@ fun FinancesScreen(
     showMonth: (YearMonth) -> Unit,
     add: () -> Unit,
     edit: (Entry) -> Unit,
+    openRecurring: () -> Unit,
     openBackup: () -> Unit,
 ) {
     val settings = model.settings.finances
@@ -62,20 +73,49 @@ fun FinancesScreen(
         return
     }
     PrimaryButton("+ Novo lançamento", onClick = add)
-    val shown = remember(model.entries, month) { entriesOfMonth(model.entries, month) }
+    val shown = remember(model.finances, month) { entriesOfMonth(model.finances.entries, month) }
+    val summary = remember(model.finances, month) { monthSummary(model.finances, month) }
+    val today = model.now.toLocalDate()
+    val hidden = settings.hideAmounts
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         MonthPicker(month, showMonth)
-        Total("Gastos", shown.spent, settings.hideAmounts)
-        Total("Receitas", shown.received, settings.hideAmounts)
+        summary.left?.let { Left(it, past = month < YearMonth.from(today), hidden) }
+        Total("Gastos", shown.spent, hidden)
+        if (summary.toPay > 0) Total("Contas a pagar", summary.toPay, hidden)
+        Total("Receitas", shown.received, hidden)
+        if (summary.toReceive > 0) Total("A receber", summary.toReceive, hidden)
+        if (summary.byCategory.isNotEmpty()) {
+            Collapsible("Gastos por categoria") {
+                for ((label, cents) in summary.byCategory) Total(label, cents, hidden)
+            }
+        }
+        LinkText(
+            if (model.finances.recurring.isEmpty()) "Informar renda e contas fixas" else "Mudar renda e contas fixas",
+            Modifier.fillMaxWidth(),
+            onClick = openRecurring,
+        )
+    }
+    var failed by remember { mutableStateOf(false) }
+    if (failed) model.financeProblem?.let { Problem(it.message) }
+    val settle = { item: MonthItem, settled: Boolean -> failed = !model.settle(item.recurring, month, settled) }
+    if (summary.bills.isNotEmpty()) {
+        Section("Contas fixas") {
+            for (item in summary.bills) MonthItemRow(item, today, hidden) { settle(item, it) }
+        }
+    }
+    if (summary.income.isNotEmpty()) {
+        Section("Renda") {
+            for (item in summary.income) MonthItemRow(item, today, hidden) { settle(item, it) }
+        }
     }
     Section("Lançamentos") {
         if (shown.entries.isEmpty()) Hint("Nenhum lançamento neste mês.")
-        for (entry in shown.entries) EntryRow(entry, model.now.toLocalDate(), settings.hideAmounts) { edit(entry) }
+        for (entry in shown.entries) EntryRow(entry, today, hidden) { edit(entry) }
     }
-    val backup = backupStatus(model.settings.backup, model.entries.isNotEmpty(), model.now.toLocalDate())
+    val backup = backupStatus(model.settings.backup, !model.finances.isEmpty, today)
     Section("Backup") {
         if (backup.overdue) {
-            Problem("${backup.text} Os lançamentos ficam só neste celular: perdê-lo ou desinstalar o app apaga tudo.")
+            Problem("${backup.text} Os dados ficam só neste celular: perdê-lo ou desinstalar o app apaga tudo.")
         } else {
             Hint(backup.text)
         }
@@ -98,6 +138,39 @@ private fun MonthPicker(
     IconButton(onClick = { show(month.plusMonths(1)) }) { Icon(Icons.Next, "Próximo mês") }
 }
 
+/** What the month still allows, or allowed, to spend. */
+@Composable
+private fun Left(
+    cents: Long,
+    past: Boolean,
+    hidden: Boolean,
+) = Column(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}) {
+    Text(if (past) "Restou" else "Resta", color = MaterialTheme.colorScheme.onSurfaceVariant)
+    // The sign, and not only the colour, tells that it is below zero; hidden, neither does.
+    val color = if (cents < 0 && !hidden) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onBackground
+    Amount(cents, hidden, color = color, style = Type.title)
+    Hint("O que entra no mês, menos os gastos e as contas a pagar.")
+}
+
+/** A bill or income of the month; ticked once it was paid or received. */
+@Composable
+private fun MonthItemRow(
+    item: MonthItem,
+    today: LocalDate,
+    hidden: Boolean,
+    settle: (Boolean) -> Unit,
+) {
+    val settled = item.settledBy != null
+    ListRow(Modifier.toggleable(settled, role = Role.Checkbox, onValueChange = settle)) {
+        Checkbox(settled, onCheckedChange = null)
+        Column(Modifier.weight(1f)) {
+            Text(item.recurring.name)
+            Hint(item.status(today))
+        }
+        Amount(item.cents, hidden)
+    }
+}
+
 @Composable
 private fun Total(
     label: String,
@@ -112,15 +185,17 @@ private fun Total(
 }
 
 @Composable
-private fun Amount(
+fun Amount(
     cents: Long,
     hidden: Boolean,
     received: Boolean = false,
+    color: Color = if (received) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onBackground,
+    style: TextStyle = Type.strong,
 ) = Text(
     if (hidden) "R$\u00A0••••" else (if (received) "+" else "") + formatCents(cents),
     if (hidden) Modifier.semantics { contentDescription = "valor escondido" } else Modifier,
-    color = if (received) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onBackground,
-    style = Type.strong,
+    color = color,
+    style = style,
 )
 
 @Composable

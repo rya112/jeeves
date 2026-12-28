@@ -1,6 +1,6 @@
 # Finanças
 
-> Em construção ([#3](https://github.com/rya112/jeeves/issues/3)): ainda faltam as contas fixas, os limites por categoria e a importação de extrato.
+> Em construção ([#3](https://github.com/rya112/jeeves/issues/3)): ainda faltam os limites por categoria e a importação de extrato.
 
 A aba **Finanças** guarda o que a pessoa gasta e recebe. Ela funciona sem o Google vinculado, sem internet e sem configurar nada.
 
@@ -15,6 +15,20 @@ A data já vem como hoje, e a descrição é opcional. Para uma receita, troque 
 ## Ver, mudar e apagar
 
 A aba mostra um mês por vez, com o total de gastos e de receitas; as setas trocam o mês. Toque em um lançamento para mudar ou apagar. Apagar pede confirmação e não tem volta.
+
+## Quanto resta no mês
+
+É opcional, e dá para completar depois. Toque em **Informar renda e contas fixas** e cadastre:
+
+- a **renda**, com o valor e o dia em que ela entra;
+- as **contas fixas**, com nome, valor e dia do vencimento. Dia 31 vale o último dia nos meses mais curtos.
+
+No topo da aba aparece **Resta**: o que entra no mês (recebido e a receber), menos os gastos e as contas ainda não pagas. Sem renda nem receita, o app mostra só o que foi gasto, sem inventar um saldo. **Gastos por categoria** abre a soma de cada uma.
+
+**Pagar uma conta:** toque nela na lista do mês. O app cria o gasto uma única vez, com a data de hoje; tocar de novo desfaz e apaga esse gasto. Se o valor veio diferente, abra o lançamento e corrija. Com a renda é igual, ao receber.
+
+- Se você já lançou a conta deste mês à mão, escolha começar no próximo, para não contar duas vezes.
+- Mudar ou apagar uma conta fixa não altera os meses já pagos. Nos meses não pagos, inclusive passados, vale o valor novo.
 
 ## Proteção
 
@@ -35,7 +49,7 @@ O backup é um arquivo cifrado com uma senha que só a pessoa sabe. Ele fica ond
 **Restaurar:** no mesmo lugar, toque em **Escolher arquivo** e digite a senha. O app mostra a data e quantos lançamentos há no backup, e só troca os dados do celular depois da confirmação.
 
 - **Sem a senha, não há como recuperar o backup.** O app não a guarda.
-- Restaurar **substitui** os lançamentos do celular; não junta os dois.
+- Restaurar **substitui** os lançamentos, a renda e as contas fixas do celular; não junta os dois.
 - O app diz quando foi o último backup e lembra de fazer outro depois de uma semana com mudanças. Ele não sabe se o arquivo ainda existe.
 
 **Apagar dados de finanças**, na mesma tela, apaga tudo do celular. Os arquivos de backup continuam onde estão.
@@ -55,4 +69,4 @@ O backup é um arquivo cifrado com uma senha que só a pessoa sabe. Ele fica ond
 - **O backup é manual:** o que foi lançado depois do último se perde com o celular ou ao desinstalar o app.
 - As categorias são fixas, e só há reais.
 
-Como o arquivo é protegido contra perda está em [arquitetura](architecture.md#dados-próprios). As regras ficam em `core` (`Finance.kt`, `Money.kt` e `Backup.kt`); as telas, em `FinancesScreen.kt`, `EntryScreen.kt`, `BackupScreen.kt` e `LockScreen.kt`. A cifra está em [segurança](security.md#o-backup-das-finanças).
+Como o arquivo é protegido contra perda está em [arquitetura](architecture.md#dados-próprios). As regras ficam em `core` (`Finance.kt`, `Money.kt`, `Recurring.kt` e `Backup.kt`); as telas, em `FinancesScreen.kt`, `EntryScreen.kt`, `RecurringScreens.kt`, `BackupScreen.kt` e `LockScreen.kt`. A cifra está em [segurança](security.md#o-backup-das-finanças).

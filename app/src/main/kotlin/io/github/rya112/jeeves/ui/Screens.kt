@@ -55,6 +55,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
 import io.github.rya112.jeeves.AppModel
+import io.github.rya112.jeeves.core.EntryKind
 import java.time.YearMonth
 import java.util.UUID
 
@@ -63,6 +64,8 @@ enum class Screen {
     TASKS,
     FINANCES,
     ENTRY,
+    RECURRING,
+    RECURRING_ITEM,
     BACKUP,
     SETTINGS,
     GOOGLE,
@@ -85,7 +88,7 @@ private fun tabOf(screen: Screen): Tab =
     when (screen) {
         Screen.TODAY -> Tab.TODAY
         Screen.TASKS -> Tab.TASKS
-        Screen.FINANCES, Screen.ENTRY, Screen.BACKUP -> Tab.FINANCES
+        Screen.FINANCES, Screen.ENTRY, Screen.RECURRING, Screen.RECURRING_ITEM, Screen.BACKUP -> Tab.FINANCES
         Screen.SETTINGS, Screen.GOOGLE, Screen.REMINDERS -> Tab.SETTINGS
     }
 
@@ -96,17 +99,18 @@ fun JeevesScreens(
 ) = JeevesTheme {
     var screen by rememberSaveable { mutableStateOf(Screen.TODAY) }
     var month by rememberSaveable { mutableStateOf(YearMonth.from(model.now)) }
-    // The entry being added or changed.
-    var entryId by rememberSaveable { mutableStateOf("") }
+    // The entry, or the bill or income, being added or changed.
+    var openId by rememberSaveable { mutableStateOf("") }
+    var newKind by rememberSaveable { mutableStateOf(EntryKind.EXPENSE) }
     // What was typed survives the lock: leaving to look something up must not lose it.
     val drafts = rememberSaveableStateHolder()
     val go = { to: Screen ->
-        if (to != Screen.ENTRY) drafts.removeState(entryId)
+        if (to != Screen.ENTRY && to != Screen.RECURRING_ITEM) drafts.removeState(openId)
         screen = to
     }
-    val openEntry = { id: String ->
-        entryId = id
-        go(Screen.ENTRY)
+    val open = { to: Screen, id: String ->
+        openId = id
+        go(to)
     }
     val confirm =
         rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
@@ -122,7 +126,7 @@ fun JeevesScreens(
     val locked = finances && model.lock.closed
     HideFromCaptures(finances && model.settings.finances.protect)
     BackHandler(enabled = screen != Screen.TODAY) {
-        val parent = tabOf(screen).screen
+        val parent = if (screen == Screen.RECURRING_ITEM) Screen.RECURRING else tabOf(screen).screen
         go(if (screen == parent) Screen.TODAY else parent)
     }
     val welcome = screen == Screen.TODAY && model.google == null
@@ -163,21 +167,42 @@ fun JeevesScreens(
                                 model,
                                 month,
                                 showMonth = { month = it },
-                                add = { openEntry(UUID.randomUUID().toString()) },
-                                edit = { openEntry(it.id) },
+                                add = { open(Screen.ENTRY, UUID.randomUUID().toString()) },
+                                edit = { open(Screen.ENTRY, it.id) },
+                                openRecurring = { go(Screen.RECURRING) },
                                 openBackup = { go(Screen.BACKUP) },
                             )
                         }
                     }
 
                     Screen.ENTRY -> {
-                        drafts.SaveableStateProvider(entryId) {
+                        drafts.SaveableStateProvider(openId) {
                             Page {
-                                EntryScreen(model, entryId) { day ->
+                                EntryScreen(model, openId) { day ->
                                     if (day != null) month = YearMonth.from(day)
                                     go(Screen.FINANCES)
                                 }
                             }
+                        }
+                    }
+
+                    Screen.RECURRING -> {
+                        Page {
+                            RecurringScreen(
+                                model,
+                                add = { kind ->
+                                    newKind = kind
+                                    open(Screen.RECURRING_ITEM, UUID.randomUUID().toString())
+                                },
+                                edit = { open(Screen.RECURRING_ITEM, it.id) },
+                                close = { go(Screen.FINANCES) },
+                            )
+                        }
+                    }
+
+                    Screen.RECURRING_ITEM -> {
+                        drafts.SaveableStateProvider(openId) {
+                            Page { RecurringItemScreen(model, openId, newKind, close = { go(Screen.RECURRING) }) }
                         }
                     }
 

@@ -62,7 +62,7 @@ class BackupError(
 
 data class Backup(
     val created: LocalDate,
-    val entries: List<Entry>,
+    val finances: Finances,
 )
 
 /** Takes some seconds, on purpose. */
@@ -86,7 +86,7 @@ fun sealBackup(
     val content =
         buildJsonObject {
             put("created", backup.created.toString())
-            put("finances", financesToJson(backup.entries))
+            put("finances", financesToJson(backup.finances))
         }
     return header + cipher(Cipher.ENCRYPT_MODE, password, header).doFinal(content.toString().encodeToByteArray())
 }
@@ -107,7 +107,7 @@ fun openBackup(
     val stored = parseStoredObject(content.decodeToString())
     val created = stored?.date("created") ?: throw BackupError(BackupProblem.DAMAGED)
     return when (val finances = parseFinances(stored["finances"].asObject())) {
-        is StoredFinances.Loaded -> Backup(created, finances.entries)
+        is StoredFinances.Loaded -> Backup(created, finances.finances)
         StoredFinances.Refused(FinanceProblem.NEWER_VERSION) -> throw BackupError(BackupProblem.NEWER_VERSION)
         else -> throw BackupError(BackupProblem.DAMAGED)
     }
@@ -157,9 +157,11 @@ fun readBackup(input: InputStream): ByteArray {
 
 /** "Backup de 28/12/2026, com 34 lançamentos, de 01/11/2026 a 28/12/2026." */
 fun Backup.summary(): String {
+    val entries = finances.entries
     val count = if (entries.size == 1) "1 lançamento" else "${entries.size} lançamentos"
     val period = if (entries.isEmpty()) "" else ", de ${fullDate(entries.minOf { it.day })} a ${fullDate(entries.maxOf { it.day })}"
-    return "Backup de ${fullDate(created)}, com $count$period."
+    val recurring = if (finances.recurring.isEmpty()) "" else " Inclui a renda e as contas fixas."
+    return "Backup de ${fullDate(created)}, com $count$period.$recurring"
 }
 
 /** What the app remembers about the backups; the files themselves are the person's. */
@@ -181,18 +183,18 @@ private const val DAYS_WITHOUT_BACKUP = 7L
 
 fun backupStatus(
     record: BackupRecord,
-    hasEntries: Boolean,
+    hasRecords: Boolean,
     today: LocalDate,
 ): BackupStatus {
     val last = record.last
     val changed = record.changedSince
     // Entries from before the app kept this record: there is no telling since when.
     val since = changed ?: if (last == null) LocalDate.MIN else today
-    val nothingToKeep = last == null && !hasEntries
+    val nothingToKeep = last == null && !hasRecords
     val overdue = !nothingToKeep && ChronoUnit.DAYS.between(since, today) >= DAYS_WITHOUT_BACKUP
     val text =
         when {
-            last == null -> if (hasEntries) "Ainda não há backup." else "Nada para guardar ainda."
+            last == null -> if (hasRecords) "Ainda não há backup." else "Nada para guardar ainda."
             changed == null -> "Último backup: ${fullDate(last)}. Está em dia."
             else -> "Último backup: ${fullDate(last)}. Há mudanças depois dele."
         }

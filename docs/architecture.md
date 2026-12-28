@@ -29,12 +29,12 @@ O código se divide em dois módulos:
 
 ## Dados próprios
 
-O controle financeiro está em construção ([#3](https://github.com/rya112/jeeves/issues/3)) e por enquanto tem só a [aba de lançamentos](finances.md). Os lançamentos são da pessoa e não existem em outro lugar. Por isso, o arquivo deles (`finances.json`) segue regras mais rígidas que os outros dois:
+O controle financeiro está em construção ([#3](https://github.com/rya112/jeeves/issues/3)) e por enquanto tem os [lançamentos, a renda e as contas fixas](finances.md). Esses dados são da pessoa e não existem em outro lugar. Por isso, o arquivo deles (`finances.json`) segue regras mais rígidas que os outros dois:
 
 - **Ausente, ilegível e de versão mais nova são casos diferentes.** Só o primeiro começa do zero.
 - **O que não foi lido por inteiro nunca é sobrescrito**, a não ser que a pessoa restaure um backup ou apague tudo, com confirmação. Um campo desconhecido já basta para o app recusar o arquivo e deixá-lo como está.
 - **Só conta como salvo o que foi gravado.** Cada mudança vai para um segundo arquivo, que só substitui o primeiro quando está completo. Se falhar, vale o anterior, e o app diz o motivo.
-- **O formato tem versão.** Qualquer mudança nele, mesmo um campo novo, aumenta o número.
+- **O formato tem versão.** Qualquer mudança nele, mesmo um campo novo, aumenta o número. O app lê todas as versões anteriores e grava na atual; um app mais antigo recusa o arquivo novo, sem mexer nele.
 - **Os valores são centavos inteiros**, sem arredondamento.
 
 Desvincular o Google não mexe nesse arquivo. Desinstalar o app o apaga; para isso há o [backup](finances.md#backup), que a pessoa faz quando quer.
