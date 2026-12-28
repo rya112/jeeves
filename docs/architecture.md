@@ -7,7 +7,7 @@ Ele nasceu em 22 de dezembro de 2026 do código do [My Board](https://github.com
 ## Por quê
 
 - **Um lugar só para cada dado.** As tarefas e os compromissos já vivem no Google; uma segunda lista no app só dividia a atenção.
-- **Menos a perder.** O app não tem dado próprio: num celular novo, basta instalar e vincular o Google. Por isso não precisa de backup nem de banco de dados.
+- **Menos a perder.** A agenda e as tarefas são relidas do Google: num celular novo, basta instalar e vincular. A exceção são os [dados de finanças](#dados-próprios).
 - **Menos peças.** Sem servidor, não há porta exposta, credencial nem sistema para atualizar. Sem navegador embutido (WebView) nem pacotes npm, há menos código de terceiros para acompanhar.
 
 ## Como fica
@@ -19,13 +19,25 @@ Ele nasceu em 22 de dezembro de 2026 do código do [My Board](https://github.com
 | Tarefas | Google Tasks API, só leitura |
 | Login | Um vínculo só para as duas, com o login do Android ([conta Google](google-account.md)) |
 | Avisos | Um alarme do Android por vez, no próprio celular ([avisos](reminders.md)) |
-| Dados | Configuração e última leitura, em dois arquivos na área privada do app |
+| Dados | Configuração, última leitura e finanças, em três arquivos na área privada do app |
 | Distribuição | APK assinado no GitHub Releases ([versões](release.md)) |
 
 O código se divide em dois módulos:
 
-- `core`: as regras, sem Android e sem acesso à rede. Monta os endereços pedidos ao Google, interpreta as respostas, planeja os avisos e escreve os textos do dia. É onde ficam os testes.
+- `core`: as regras, sem Android e sem acesso à rede. Monta os endereços pedidos ao Google, interpreta as respostas, planeja os avisos, escreve os textos do dia e cuida do arquivo de finanças. É onde ficam os testes.
 - `app`: as telas, o login, a conexão, os arquivos e o alarme.
+
+## Dados próprios
+
+O controle financeiro está em construção ([#3](https://github.com/rya112/jeeves/issues/3)); ainda não há tela para ele. Os lançamentos são da pessoa e não existem em outro lugar. Por isso, o arquivo deles (`finances.json`) segue regras mais rígidas que os outros dois:
+
+- **Ausente, ilegível e de versão mais nova são casos diferentes.** Só o primeiro começa do zero.
+- **O que não foi lido por inteiro nunca é sobrescrito.** Um campo desconhecido já basta para o app recusar o arquivo e deixá-lo como está.
+- **Só conta como salvo o que foi gravado.** Cada mudança vai para um segundo arquivo, que só substitui o primeiro quando está completo. Se falhar, vale o anterior, e o app recebe o motivo.
+- **O formato tem versão.** Qualquer mudança nele, mesmo um campo novo, aumenta o número.
+- **Os valores são centavos inteiros**, sem arredondamento.
+
+Desvincular o Google não mexe nesse arquivo. Desinstalar o app o apaga, e ainda não há backup ([#8](https://github.com/rya112/jeeves/issues/8)).
 
 ## O que sai do aparelho
 

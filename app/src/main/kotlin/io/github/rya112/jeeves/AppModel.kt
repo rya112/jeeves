@@ -7,14 +7,20 @@ import androidx.activity.result.ActivityResult
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import io.github.rya112.jeeves.core.Entry
 import io.github.rya112.jeeves.core.FailureReason
+import io.github.rya112.jeeves.core.FinanceError
+import io.github.rya112.jeeves.core.FinanceProblem
 import io.github.rya112.jeeves.core.GoogleError
 import io.github.rya112.jeeves.core.Reminder
 import io.github.rya112.jeeves.core.ReminderSettings
 import io.github.rya112.jeeves.core.ReminderTime
 import io.github.rya112.jeeves.core.Settings
+import io.github.rya112.jeeves.core.StoredFinances
 import io.github.rya112.jeeves.core.StoredGoogle
 import io.github.rya112.jeeves.core.composeReminder
+import io.github.rya112.jeeves.core.with
+import io.github.rya112.jeeves.core.without
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -66,9 +72,25 @@ class AppModel(
     var accessRemoved by mutableStateOf<Boolean?>(null)
         private set
 
+    /** The money records that are stored; one that could not be saved is not here. */
+    var entries by mutableStateOf(emptyList<Entry>())
+        private set
+
+    /** Why the money records could not be read, or why the last change was not saved. */
+    var financeProblem by mutableStateOf<FinanceProblem?>(null)
+        private set
+
     private var readAgain = false
     private var reading: Job? = null
     private var googleScreen: CompletableDeferred<ActivityResult>? = null
+
+    init {
+        when (val stored = store.finances.load()) {
+            StoredFinances.Missing -> Unit
+            is StoredFinances.Loaded -> entries = stored.entries
+            is StoredFinances.Refused -> financeProblem = stored.problem
+        }
+    }
 
     private fun currentMinute(): LocalDateTime = LocalDateTime.now().truncatedTo(ChronoUnit.MINUTES)
 
@@ -188,6 +210,21 @@ class AppModel(
         // The events of a calendar that was off have not been read yet.
         refresh()
     }
+
+    /** Adds or replaces; `false` if it was not saved, with the reason in [financeProblem]. */
+    fun saveEntry(entry: Entry): Boolean = changeEntries { it.with(entry) }
+
+    fun deleteEntry(id: String): Boolean = changeEntries { it.without(id) }
+
+    private fun changeEntries(change: (List<Entry>) -> List<Entry>): Boolean =
+        try {
+            entries = store.finances.update(change)
+            financeProblem = null
+            true
+        } catch (e: FinanceError) {
+            financeProblem = e.problem
+            false
+        }
 
     fun changeReminders(reminders: ReminderSettings) = change(settings.copy(reminders = reminders))
 

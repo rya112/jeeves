@@ -1,8 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Nothing goes into the cloud backup: the calendar and the tasks are already in Google, and the
-  app only stores the settings and the last read. For the same reason, nothing is transferred
-  to a new phone.
+  Nothing goes into the cloud backup nor to a new phone: the calendar and the tasks are already in
+  Google, and the money records only leave the phone if the person asks for it.
 -->
 <data-extraction-rules>
     <cloud-backup>
