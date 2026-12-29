@@ -5,10 +5,11 @@ A aba **Finanças** guarda o que a pessoa gasta e recebe. Ela funciona sem o Goo
 ## Lançar
 
 1. Toque no **+**, na barra de baixo. Ele aparece em todas as telas.
-2. Digite o valor. Ele se preenche a partir dos centavos: 1, 2, 3, 4 vira R$ 12,34.
-3. Escolha a categoria e toque em **Salvar**.
+2. Digite o valor no teclado da tela. Ele se preenche a partir dos centavos: 1, 2, 3, 4 vira R$ 12,34.
+3. Escolha a categoria. A frase no topo mostra o que será guardado: "Gastei R$ 12,34 em Mercado, hoje."
+4. Toque em **Salvar**.
 
-A data já vem como hoje, e a descrição é opcional. Para uma receita, troque **Gasto** por **Receita**.
+A data já vem como hoje; troque em **Mudar a data**. A descrição é opcional. Para uma receita, troque **Gasto** por **Receita**.
 
 ## Ver, mudar e apagar
 

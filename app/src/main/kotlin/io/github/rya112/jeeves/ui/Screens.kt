@@ -136,6 +136,8 @@ fun JeevesScreens(
     val welcome = screen == Screen.TODAY && model.google == null && model.finances.recurring.none { it.kind == EntryKind.EXPENSE }
     StatusBarOver(dark = welcome)
 
+    // It has its own scroll and, in the place of the tabs, the keypad.
+    val entering = screen == Screen.ENTRY && !locked
     val typing = WindowInsets.ime.getBottom(LocalDensity.current) > 0
 
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).imePadding()) {
@@ -149,7 +151,7 @@ fun JeevesScreens(
         // Each screen has its own scroll position.
         key(screen, welcome, locked) {
             Column(
-                Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
+                Modifier.weight(1f).fillMaxWidth().then(if (entering) Modifier else Modifier.verticalScroll(rememberScrollState())),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 if (locked) {
@@ -186,11 +188,9 @@ fun JeevesScreens(
 
                     Screen.ENTRY -> {
                         drafts.SaveableStateProvider(openId) {
-                            Page {
-                                EntryScreen(model, openId) { day ->
-                                    if (day != null) month = YearMonth.from(day)
-                                    go(Screen.FINANCES)
-                                }
+                            EntryScreen(model, openId) { day ->
+                                if (day != null) month = YearMonth.from(day)
+                                go(Screen.FINANCES)
                             }
                         }
                     }
@@ -245,7 +245,7 @@ fun JeevesScreens(
             }
         }
         // The keyboard needs the room.
-        if (!typing) {
+        if (!typing && !entering) {
             // Damaged data is solved in Finances first: from the other screens, the button leads there.
             val addEnabled = screen != Screen.ENTRY && !(finances && model.financesRefused)
             TabBar(tabOf(screen), go, addEnabled) {

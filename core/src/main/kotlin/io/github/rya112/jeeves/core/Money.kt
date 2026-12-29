@@ -1,5 +1,6 @@
 package io.github.rya112.jeeves.core
 
+import java.time.LocalDate
 import java.time.YearMonth
 
 /** The ready-made categories. An entry stores the `id`, which therefore never changes. */
@@ -73,3 +74,35 @@ fun centsFromTyping(text: String): Long? {
     if (digits.isEmpty()) return 0
     return digits.toLongOrNull()?.takeIf { it <= MAX_CENTS }
 }
+
+/** The amount after one more key of the app's own keypad ("7" or "00"); the same if it would be too much. */
+fun centsWithKey(
+    cents: Long,
+    key: String,
+): Long = centsFromTyping("$cents$key") ?: cents
+
+/** "Gastei R$ 18,00 em Comer fora, hoje."; "…" in the place of the category until there is one. */
+fun entrySentence(
+    kind: EntryKind,
+    cents: Long,
+    category: String?,
+    day: LocalDate,
+    today: LocalDate,
+): List<SentencePart> {
+    val (verb, link) = if (kind == EntryKind.EXPENSE) "Gastei " to " em " else "Recebi " to " de "
+    return listOf(
+        SentencePart(verb),
+        SentencePart(formatCents(cents), chosen = true),
+        SentencePart(link),
+        SentencePart(category ?: "…", chosen = true),
+        SentencePart(", "),
+        SentencePart(dateLabel(day, today), chosen = true),
+        SentencePart("."),
+    )
+}
+
+data class SentencePart(
+    val text: String,
+    /** What the person chooses, to stand out. */
+    val chosen: Boolean = false,
+)
