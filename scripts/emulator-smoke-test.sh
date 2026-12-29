@@ -300,8 +300,12 @@ adb shell input keyevent HOME
 sleep 2
 open_app
 wait_for '^Finanças do Jeeves$' || fail "Coming back did not ask again."
-adb shell input keyevent BACK
-wait_for '^Desbloquear$' || { adb shell input keyevent BACK; wait_for '^Desbloquear$'; } || fail "Refusing to confirm did not keep the tab closed."
+# The first one may only close the keyboard.
+for _ in 1 2 3; do
+  if read_screen && grep -q '^Finanças do Jeeves$' emulator/text.txt; then adb shell input keyevent BACK; fi
+  sleep 3
+done
+wait_for '^Desbloquear$' || fail "Refusing to confirm did not keep the tab closed."
 if grep -q '0,55' emulator/text.txt; then fail "The entry shows behind the lock."; fi
 tap 'text="Desbloquear"' && wait_for '^Finanças do Jeeves$' && type_pin && wait_for '0,55$' || fail "What was being typed was lost."
 adb shell locksettings clear --old 1234 >/dev/null
