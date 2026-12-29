@@ -29,6 +29,22 @@ Requer o JDK 21 e o Android SDK; o Android Studio traz os dois. Para mexer só n
 
 `./gradlew ktlintFormat` corrige a formatação. O CI roda tudo isso, gera o APK de teste e faz um teste de fumaça no emulador Android. O PR só entra com o CI verde.
 
+## Atualizar uma biblioteca
+
+O build recusa uma biblioteca cujo SHA-256 não esteja em `gradle/verification-metadata.xml`. Por isso, um PR que muda uma versão, inclusive do Dependabot, falha no CI até a lista ser atualizada:
+
+1. Espere o workflow **checksums** do PR terminar e baixe a lista nova na branch do PR:
+
+   ```bash
+   rm gradle/verification-metadata.xml
+   gh run download <número da execução> -n verification-metadata -D gradle
+   ```
+
+2. Compare com `git diff`. Só devem mudar a biblioteca atualizada e as que ela traz junto. **Se mudar o checksum de uma versão que já estava na lista, não aceite:** o arquivo foi trocado no repositório de origem.
+3. Faça commit da lista no mesmo PR.
+
+Com o Android SDK instalado, `scripts/update-checksums.sh` gera a mesma lista no computador.
+
 ## Como o código é organizado
 
 - `core`: regras puras (agenda, tarefas, avisos, finanças, backup, respostas do Google e arquivos do banco), sem Android e sem rede. Regras novas entram aqui, com teste.

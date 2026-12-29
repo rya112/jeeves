@@ -1,0 +1,48 @@
+# Writes the checksums of the libraries again when a version changes, as an artifact: whoever reviews
+# the PR (often from Dependabot) compares and commits it (CONTRIBUTING.md). Until then, the CI of that PR
+# fails. This workflow cannot write to the repository.
+
+name: checksums
+
+on:
+  pull_request:
+    paths:
+      - gradle/libs.versions.toml
+      - gradle/wrapper/gradle-wrapper.properties
+      - '**.gradle.kts'
+      - scripts/update-checksums.sh
+      - .github/workflows/checksums.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checksums-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checksums:
+    name: checksums of the libraries
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+      - run: ./scripts/update-checksums.sh
+      - name: what changed
+        run: |
+          set -eu
+          git add -N gradle/verification-metadata.xml
+          git diff --stat -- gradle/verification-metadata.xml
+          git diff -U0 -- gradle/verification-metadata.xml | grep -E '^[+-] *<component ' | sed -n '1,200p' || true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: verification-metadata
+          path: gradle/verification-metadata.xml
+          if-no-files-found: error
+          retention-days: 14
