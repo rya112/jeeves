@@ -4,7 +4,7 @@ A aba **Finanças** guarda o que a pessoa gasta e recebe. Ela funciona sem o Goo
 
 ## Lançar
 
-1. Toque em **+ Novo lançamento**.
+1. Toque no **+**, na barra de baixo. Ele aparece em todas as telas.
 2. Digite o valor. Ele se preenche a partir dos centavos: 1, 2, 3, 4 vira R$ 12,34.
 3. Escolha a categoria e toque em **Salvar**.
 
@@ -25,7 +25,7 @@ No topo da aba aparece **Resta**: o que entra no mês (recebido e a receber), me
 
 **Pagar uma conta:** toque nela na lista do mês. O app cria o gasto uma única vez, com a data de hoje; tocar de novo desfaz e apaga esse gasto. Se o valor veio diferente, abra o lançamento e corrija. Com a renda é igual, ao receber.
 
-- As contas que vencem no dia ou estão atrasadas aparecem na tela Hoje e nos [avisos](reminders.md#contas-fixas), só em número.
+- As contas que vencem no dia ou estão atrasadas aparecem na tela Dia e nos [avisos](reminders.md#contas-fixas), só em número.
 - Se você já lançou a conta deste mês à mão, escolha começar no próximo, para não contar duas vezes.
 - Mudar ou apagar uma conta fixa não altera os meses já pagos. Nos meses não pagos, inclusive passados, vale o valor novo.
 

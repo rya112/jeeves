@@ -174,25 +174,47 @@ typealias CalendarChoices = Map<String, Boolean>
 
 fun Calendar.isVisible(choices: CalendarChoices): Boolean = choices[id] ?: selected
 
-/** The day split around the current time, for the Today screen. */
-data class DayAgenda(
-    val allDay: List<DayEvent>,
-    /** The event to highlight: the one happening now or, without one, the next to start. */
-    val focus: DayEvent?,
-    val ongoing: Boolean,
-    /** What is still to come or has no known end, besides the highlighted one. */
-    val later: List<DayEvent>,
-    val past: List<DayEvent>,
+/** What is still ahead on the day's line: an event or, without one, the evening check-in. */
+data class DayStop(
+    val at: LocalTime,
+    val event: DayEvent?,
 )
 
-/** `events` from [eventsOnDay]; `time` is on that same day. */
-fun splitDay(
+/** The day as one line, split at the current time, for the Day screen. */
+data class DayLine(
+    val allDay: List<DayEvent>,
+    /** Over, or started without a known end. */
+    val earlier: List<DayEvent>,
+    val ongoing: List<DayEvent>,
+    val ahead: List<DayStop>,
+) {
+    val next: DayEvent? get() = ahead.firstNotNullOfOrNull { it.event }
+
+    /** What the calendar still holds from now on. */
+    val text: String
+        get() {
+            val until = next?.startTime
+            return when {
+                ongoing.isNotEmpty() -> "Para hoje"
+                until != null -> "Livre até ${clock(until)}"
+                allDay.isEmpty() && earlier.isEmpty() -> "Nada marcado para hoje"
+                else -> "Nada mais com hora marcada"
+            }
+        }
+}
+
+/** `events` from [eventsOnDay]; `time` is on that same day, and so is `checkIn`, if there is one today. */
+fun dayLine(
     events: List<DayEvent>,
     time: LocalTime,
-): DayAgenda {
-    val (allDay, timed) = events.partition { it.allDay }
-    val (past, open) = timed.partition { e -> e.endTime.let { it != null && it <= time } }
-    val current = open.find { e -> e.endTime != null && e.startTime.let { it != null && it <= time } }
-    val focus = current ?: open.find { e -> e.startTime.let { it != null && it > time } }
-    return DayAgenda(allDay, focus, ongoing = current != null, later = open - setOfNotNull(focus), past = past)
+    checkIn: LocalTime?,
+): DayLine {
+    // An event that takes the whole day without being all-day has no time to show either.
+    val (allDay, timed) = events.partition { it.allDay || (it.startTime == null && it.endTime == null) }
+    val (ahead, started) = timed.partition { e -> e.startTime.let { it != null && it > time } }
+    val (ongoing, earlier) = started.partition { e -> e.endTime.let { it != null && it > time } }
+    val stops =
+        ahead.mapNotNull { e -> e.startTime?.let { DayStop(it, e) } } +
+            listOfNotNull(checkIn?.takeIf { it > time }?.let { DayStop(it, null) })
+    return DayLine(allDay, earlier, ongoing, stops.sortedBy { it.at })
 }

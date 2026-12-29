@@ -19,6 +19,7 @@ import io.github.rya112.jeeves.core.GoogleError
 import io.github.rya112.jeeves.core.PreviewLine
 import io.github.rya112.jeeves.core.Recurring
 import io.github.rya112.jeeves.core.Reminder
+import io.github.rya112.jeeves.core.ReminderKind
 import io.github.rya112.jeeves.core.ReminderSettings
 import io.github.rya112.jeeves.core.ReminderTime
 import io.github.rya112.jeeves.core.Settings
@@ -42,6 +43,7 @@ import java.io.IOException
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.LocalTime
 import java.time.YearMonth
 import java.time.ZoneId
 import java.time.temporal.ChronoUnit
@@ -344,6 +346,12 @@ class AppModel(
 
     /** `null` if there is none ahead. */
     fun nextReminder(): ReminderTime? = reminderTimesAfter(LocalDateTime.now()).firstOrNull()
+
+    /** When the evening check-in may still go out today. */
+    fun checkInToday(): LocalTime? =
+        reminderTimesAfter(
+            now,
+        ).firstOrNull { it.kind == ReminderKind.EVENING && it.at.toLocalDate() == now.toLocalDate() }?.at?.toLocalTime()
 
     private fun reminderTimesAfter(time: LocalDateTime): List<ReminderTime> =
         reminderTimes(settings, google, finances, time, ZoneId.systemDefault())

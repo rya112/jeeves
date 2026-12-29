@@ -39,6 +39,12 @@ private val Light =
         onSurface = Color(0xFF1B1620),
         onSurfaceVariant = Color(0xFF665D6B),
         surfaceContainer = Color(0xFFF5F2F5),
+        // What there is to do now.
+        tertiaryContainer = Color(0xFFFBEDF1),
+        onTertiaryContainer = Color(0xFF1B1620),
+        // The bar with the tabs.
+        inverseSurface = Color(0xFF1B1620),
+        inverseOnSurface = Color.White,
         outline = Color(0xFF665D6B),
         outlineVariant = Color(0xFFE4DEE5),
         error = Color(0xFFB3261E),
@@ -59,6 +65,10 @@ private val Dark =
         onSurface = Color(0xFFF6F1F6),
         onSurfaceVariant = Color(0xFFB3A8B8),
         surfaceContainer = Color(0xFF241D28),
+        tertiaryContainer = Color(0xFF2E1C25),
+        onTertiaryContainer = Color(0xFFF6F1F6),
+        inverseSurface = Color(0xFF2F2734),
+        inverseOnSurface = Color(0xFFF6F1F6),
         outline = Color(0xFFB3A8B8),
         outlineVariant = Color(0xFF38303D),
         error = Color(0xFFFFB4AB),

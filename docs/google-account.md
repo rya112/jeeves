@@ -1,10 +1,10 @@
 # Conta Google
 
-Um único vínculo traz a [agenda](calendar.md) e as tarefas abertas do Google para a tela Hoje e para os [avisos](reminders.md). O app só lê: criar, mudar e concluir continuam nos apps do Google.
+Um único vínculo traz a [agenda](calendar.md) e as tarefas abertas do Google para a tela Dia e para os [avisos](reminders.md). O app só lê: criar, mudar e concluir continuam nos apps do Google.
 
 ## O que aparece das tarefas
 
-- Na tela Hoje, as atrasadas e as de hoje. Em **Tarefas**, todas as abertas, de todas as listas, inclusive as próximas e as sem data. As concluídas ficam de fora.
+- Na tela Dia, junto da hora atual, as atrasadas e as de hoje, de todas as listas. **Mais tarefas**, embaixo, abre as próximas e as sem data. As concluídas ficam de fora.
 - Só o dia, sem a hora: a API do Google não informa o horário de uma tarefa.
 
 O app lê a agenda e as tarefas ao abrir, ao voltar para ele e no botão **Atualizar**. Sem internet, mostra a última leitura e diz de quando ela é. As duas leituras andam juntas: se uma falha, o app mantém a cópia anterior das duas.

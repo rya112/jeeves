@@ -10,7 +10,7 @@
 #    what is left counts the income and the bills, a passed limit is told, and a bill is paid once and can be undone;
 #    a bank statement is shown, imported only once and undone;
 #    the tab opens only with the phone's PIN, and closes again when leaving the app;
-#    without Google, a bill due today is counted on the Today screen, without its name or amount;
+#    without Google, a bill due today is counted on the Day screen, without its name or amount;
 # 5. with a read of Google stored by the test, every screen shows it, also when a new read fails
 #    and after closing and reopening the app;
 # 6. the morning summary arrives with the event and the bill, and the next one is scheduled, also after the
@@ -144,7 +144,7 @@ sleep 1
 app_sh 'cat no_backup/settings.json' | grep -q '"protect":false' || fail "Turning the protection off was not stored."
 tap 'text="Finanças"' && wait_for 'Nenhum lançamento neste mês' || fail "The Finances screen did not show up again."
 if secure_window; then fail "Without the protection, the Finances screen still cannot be captured."; fi
-tap 'text="[+] Novo lançamento"' && wait_for '^Valor$' || fail "The new entry did not open."
+tap 'content-desc="Novo lançamento"' && wait_for '^Valor$' || fail "The new entry did not open."
 sleep 1
 adb shell input text 1234
 wait_for '^R\$.+12,34$' || fail "The typed amount did not show up."
@@ -227,7 +227,7 @@ picture 14-summary
 paid() { finances | grep -o '"description":"Aluguel"' | wc -l; }
 scroll_to '^Aluguel$' && tap 'text="Aluguel"' && wait_for '^Paga$' && [ "$(paid)" -eq 1 ] || fail "Paying the bill did not add one entry."
 # Leaving the tab and coming back goes to its top.
-tap 'text="Hoje"' && tap 'text="Finanças"' && scroll_to '^Passou R.+500,00 do limite$' || fail "The screen did not say that the limit was passed."
+tap 'text="Dia"' && tap 'text="Finanças"' && scroll_to '^Passou R.+500,00 do limite$' || fail "The screen did not say that the limit was passed."
 picture 15-limit
 scroll_to '^Paga$' && tap 'text="Paga"' && wait_for '^Vence ' && [ "$(paid)" -eq 0 ] || fail "Paying the bill could not be undone."
 
@@ -287,9 +287,9 @@ tap 'text="Ajustes"' && scroll_to '^Proteger Finanças$' && tap 'text="Proteger 
 type_pin() { adb shell input text 1234 && adb shell input keyevent ENTER; }
 tap 'text="Finanças"' && wait_for '^Finanças do Jeeves$' || fail "Finances opened without asking who it is."
 type_pin
-wait_for '^[+] Novo lançamento$' || fail "Finances did not open with the PIN."
+wait_for '^Lançamentos$' || fail "Finances did not open with the PIN."
 secure_window || fail "The protected screen can be captured."
-tap 'text="[+] Novo lançamento"' && wait_for '^Valor$' && sleep 1 && adb shell input text 55 && wait_for '0,55$' || fail "The new entry did not open under the lock."
+tap 'content-desc="Novo lançamento"' && wait_for '^Valor$' && sleep 1 && adb shell input text 55 && wait_for '0,55$' || fail "The new entry did not open under the lock."
 adb shell input keyevent HOME
 sleep 2
 open_app
@@ -302,22 +302,22 @@ adb shell locksettings clear --old 1234 >/dev/null
 echo "Lock: opens only with the PIN, closes when leaving, and keeps what was being typed."
 echo "Finances: adds, changes and deletes without Google, counts income, bills and limits, and leaves a damaged file alone."
 
-# A bill due today, still without Google: Today says how many, and nothing that the lock hides.
+# A bill due today, still without Google: the Day screen says how many, and nothing that the lock hides.
 adb shell am force-stop "$package"
 bill_day=$(adb shell date +%Y-%m-%d | tr -d '\r')
 echo "{\"version\":2,\"entries\":[],\"recurring\":[{\"id\":\"b\",\"name\":\"SecretBill\",\"cents\":98765,\"day\":$((10#${bill_day:8:2})),\"kind\":\"EXPENSE\",\"category\":\"home\",\"from\":\"${bill_day:0:7}\"}]}" | app_write no_backup/finances.json
 open_app
-wait_for '^1 conta vence hoje[.]$' || fail "The bill did not show up on the Today screen."
-if grep -qE 'SecretBill|987,65' emulator/text.txt; then fail "Today shows what the lock of Finances hides."; fi
-grep -q '^Vincular Google$' emulator/text.txt || fail "Today does not offer to link Google."
+wait_for '^1 conta vence hoje$' || fail "The bill did not show up on the Day screen."
+if grep -qE 'SecretBill|987,65' emulator/text.txt; then fail "The Day screen shows what the lock of Finances hides."; fi
+scroll_to '^Vincular Google$' || fail "The Day screen does not offer to link Google."
 # The protected window that was just closed takes a moment to leave the screen.
 sleep 3
-if secure_window; then fail "The Today screen cannot be captured, as if it were Finances."; fi
+if secure_window; then fail "The Day screen cannot be captured, as if it were Finances."; fi
 # This picture comes out black, as a protected window would; these tell which one it is.
 adb shell dumpsys window windows > emulator/windows.txt || true
 adb shell dumpsys SurfaceFlinger > emulator/surfaces.txt || true
 picture 19-today-bills
-echo "Bills: counted on the Today screen, without Google and without names or amounts."
+echo "Bills: counted on the Day screen, without Google and without names or amounts."
 
 # What a read of Google would have stored, with an event starting now.
 adb shell am force-stop "$package"
@@ -336,12 +336,12 @@ print(json.dumps({
               {"id": "3", "title": "TaskLater", "due": day(5)}, {"id": "4", "title": "TaskUndated", "due": None}]}))
 PY
 open_app
-wait_for '^EmulatorEvent$' || fail "The stored event did not show up on the Today screen."
+wait_for '^EmulatorEvent$' || fail "The stored event did not show up on the Day screen."
 wait_for 'Mostrando a leitura de' || fail "The failed read did not say that the stored one is showing."
 picture 20-today
-scroll_to '^LateTask$' || fail "The overdue task did not show up on the Today screen."
-tap 'text="Ver mais 2 tarefas"' || { scroll_to '^Ver mais 2 tarefas$' && tap 'text="Ver mais 2 tarefas"'; } || fail "The link to the other tasks did not show up."
-wait_for '^Atrasadas$' || fail "The Tasks screen did not show up."
+scroll_to '^LateTask$' || fail "The overdue task did not show up on the Day screen."
+scroll_to 'Mais 2 tarefas$' && tap 'text="[^"]*Mais 2 tarefas"' || fail "The other tasks did not show up."
+scroll_to '^TaskLater$' || fail "The other tasks did not open."
 picture 21-tasks
 scroll_to '^TaskUndated$' || fail "The undated task did not show up."
 tap 'text="Ajustes"' && wait_for '1 de 1 aparece no app' || fail "Settings did not count the calendar."
@@ -419,7 +419,7 @@ $restored || fail "After the restart, the reminder was not scheduled again."
 adb shell wm dismiss-keyguard || true
 adb shell cmd uimode night yes
 open_app
-wait_for '^Vincular Google$|^Tarefas$' || fail "The app did not open after the restart."
+wait_for '^Vincular Google$|^Dia$' || fail "The app did not open after the restart."
 picture 25-dark
 adb shell cmd uimode night no
 echo "After a restart, the reminder is scheduled again."

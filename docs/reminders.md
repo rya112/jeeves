@@ -11,7 +11,7 @@ Cada mudança nessa tela vale na hora; não há botão de salvar.
 
 ## Contas fixas
 
-O aviso diz só quantas são ("2 contas vencem hoje, 1 atrasada"), sem nomes nem valores, porque ele aparece fora do bloqueio da aba Finanças. A tela Hoje mostra o mesmo texto.
+O aviso diz só quantas são ("2 contas vencem hoje, 1 atrasada"), sem nomes nem valores, porque ele aparece fora do bloqueio da aba Finanças. A tela Dia mostra o mesmo texto.
 
 Uma conta em aberto entra nos avisos todos os dias, a partir do vencimento, até ser marcada como paga em Finanças. Contas atrasadas de meses anteriores também contam.
 

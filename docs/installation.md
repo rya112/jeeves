@@ -29,7 +29,7 @@ O Play Protect, do Google, pode dizer que não conhece o app. Isso acontece com 
 
 ## 3. Primeiro uso
 
-O app abre na tela **Hoje**. Toque em **Vincular Google**, escolha a conta e deixe marcadas a agenda e as tarefas. O APK precisa estar cadastrado no Google Cloud ([conta Google](google-account.md#configurar-o-google-cloud-uma-vez)).
+O app abre na tela **Dia**. Toque em **Vincular Google**, escolha a conta e deixe marcadas a agenda e as tarefas. O APK precisa estar cadastrado no Google Cloud ([conta Google](google-account.md#configurar-o-google-cloud-uma-vez)).
 
 Em **Ajustes**, dá para ligar o resumo da manhã e o check-in da noite.
 
