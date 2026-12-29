@@ -81,7 +81,8 @@ O CI compara as permissões e os componentes expostos de cada APK com uma lista 
 ## A cadeia de build
 
 - Actions fixadas por SHA; o Gradle, por checksum.
-- Bibliotecas em versões exatas (`gradle/libs.versions.toml`), só dos repositórios do Google e do Maven Central, com atualização semanal pelo Dependabot. O CI recusa um PR que traga uma versão com falha grave conhecida. O checksum das bibliotecas ainda **não** é conferido: vale a confiança nesses repositórios.
+- Bibliotecas em versões exatas (`gradle/libs.versions.toml`), só dos repositórios do Google e do Maven Central (para os plugins, também o do Gradle), com atualização semanal pelo Dependabot. O CI recusa um PR que traga uma versão com falha grave conhecida.
+- O Gradle confere o SHA-256 de cada biblioteca e plugin que baixa (`gradle/verification-metadata.xml`) e recusa o que não está na lista. Isso protege de um arquivo trocado depois; a primeira versão de cada um vale pela confiança nos repositórios. O Android SDK e o emulador do CI ficam de fora.
 - O CodeQL analisa os workflows. O código Kotlin ainda não passa por ele, porque a versão usada aqui é mais nova que a suportada; por enquanto, ele tem só o lint do Android e os testes.
 - A `main` só muda por PR com o CI verde.
 - O CI procura segredos no código (gitleaks). A chave de teste é um segredo do repositório; a de publicação só existirá no ambiente `release`.
