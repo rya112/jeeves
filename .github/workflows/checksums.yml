@@ -39,7 +39,7 @@ jobs:
           set -eu
           git add -N gradle/verification-metadata.xml
           git diff --stat -- gradle/verification-metadata.xml
-          git diff -U0 -- gradle/verification-metadata.xml | grep -E '^[+-] *<component ' | head -200 || true
+          git diff -U0 -- gradle/verification-metadata.xml | grep -E '^[+-] *<component ' | sed -n '1,200p' || true
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: verification-metadata
