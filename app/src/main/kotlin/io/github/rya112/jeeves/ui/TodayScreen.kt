@@ -7,7 +7,6 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -19,7 +18,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
@@ -31,10 +29,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
@@ -45,7 +40,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.coerceAtMost
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
-import androidx.compose.ui.unit.sp
 import io.github.rya112.jeeves.AppModel
 import io.github.rya112.jeeves.R
 import io.github.rya112.jeeves.core.DayEvent
@@ -180,13 +174,6 @@ fun TodayScreen(
 /** From this many on, the events that are over start closed: now must stay in sight. */
 private const val MANY_EARLIER = 3
 
-/** One point of the line: what is at its left, the mark on it and what it says. */
-private class Stop(
-    val time: String,
-    val mark: @Composable () -> Unit,
-    val content: @Composable () -> Unit,
-)
-
 @Composable
 private fun DayStops(
     line: DayLine,
@@ -195,13 +182,13 @@ private fun DayStops(
 ) = Column {
     val earlier =
         line.earlier.map { event ->
-            Stop(event.startTime?.let(::clock).orEmpty(), { Dot(over = true) }) { Event(event, over = true) }
+            Stop(event.startTime?.let(::clock).orEmpty(), StopTime.OVER) { Event(event, over = true) }
         }
     val closed = earlier.size >= MANY_EARLIER
-    if (closed) Collapsible("Mais cedo (${earlier.size})") { Line(earlier, now = earlier.size) }
+    if (closed) Collapsible("Mais cedo (${earlier.size})") { Line(earlier) }
     val before = if (closed) emptyList() else earlier
     val now =
-        Stop("Agora", { Butler() }) {
+        Stop("Agora", StopTime.NOW) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 for (event in line.ongoing) Focus(event, until = null)
                 toDo()
@@ -210,65 +197,13 @@ private fun DayStops(
     val ahead =
         line.ahead.map { (at, event) ->
             when {
-                event == null -> Stop(clock(at), { CheckInMark() }) { CheckIn() }
-                event == line.next && line.ongoing.isEmpty() -> Stop(clock(at), { Dot() }) { Focus(event, timeUntil(time, at)) }
-                else -> Stop(clock(at), { Dot() }) { Event(event) }
+                event == null -> Stop(clock(at), StopTime.AHEAD, { CheckInMark() }) { CheckIn() }
+                event == line.next && line.ongoing.isEmpty() -> Stop(clock(at), StopTime.AHEAD) { Focus(event, timeUntil(time, at)) }
+                else -> Stop(clock(at), StopTime.AHEAD) { Event(event) }
             }
         }
-    Line(before + now + ahead, now = before.size)
+    Line(before + now + ahead)
 }
-
-/** `now` is the position of the current time: the line is grey up to it. */
-@Composable
-private fun Line(
-    stops: List<Stop>,
-    now: Int,
-) = Column {
-    // Grows with the text, so that the times fit.
-    val timeWidth = with(LocalDensity.current) { 50.sp.toDp() }
-    val over = MaterialTheme.colorScheme.outlineVariant
-    val toCome = MaterialTheme.colorScheme.primary
-    for ((i, stop) in stops.withIndex()) {
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .heightIn(min = 56.dp)
-                .drawBehind {
-                    val x = (timeWidth + MARK_WIDTH / 2).toPx()
-                    val width = 3.dp.toPx()
-                    if (i > 0) drawLine(if (i <= now) over else toCome, Offset(x, 0f), Offset(x, center.y), width)
-                    if (i < stops.lastIndex) drawLine(if (i < now) over else toCome, Offset(x, center.y), Offset(x, size.height), width)
-                }.semantics(mergeDescendants = i != now) {},
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            val color = if (i == now) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-            Text(stop.time, Modifier.width(timeWidth), color = color, maxLines = 1, style = Type.small.copy(fontWeight = FontWeight.Bold))
-            Box(Modifier.width(MARK_WIDTH), contentAlignment = Alignment.Center) { stop.mark() }
-            Box(Modifier.weight(1f).padding(start = 8.dp, top = 6.dp, bottom = 6.dp)) { stop.content() }
-        }
-    }
-}
-
-private val MARK_WIDTH = 44.dp
-
-@Composable
-private fun Dot(over: Boolean = false) {
-    val color = if (over) MaterialTheme.colorScheme.outlineVariant else MaterialTheme.colorScheme.primary
-    val inside = if (over) color else MaterialTheme.colorScheme.background
-    Box(Modifier.size(14.dp).background(inside, CircleShape).border(3.dp, color, CircleShape))
-}
-
-@Composable
-private fun Butler() =
-    Image(
-        painterResource(R.drawable.logo),
-        contentDescription = null,
-        Modifier
-            .size(MARK_WIDTH)
-            .clip(CircleShape)
-            .background(Brand)
-            .padding(3.dp),
-    )
 
 @Composable
 private fun CheckInMark() =

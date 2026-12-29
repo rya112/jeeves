@@ -104,6 +104,37 @@ class RecurringTest {
         )
     }
 
+    /** "10: Luz, 02: groceries30000=" with "=" for an entry and "!" for what is open. */
+    private fun line(
+        finances: Finances,
+        month: YearMonth = december,
+        on: String = "2026-12-09",
+    ) = monthLine(finances, month, day(on)).map { (day, rows) ->
+        "${day.dayOfMonth}: " + rows.joinToString { (it.item?.recurring?.name ?: it.entry?.id) + if (it.entry == null) "!" else "=" }
+    }
+
+    @Test
+    fun `the month in one line, the last day first`() {
+        val now = finances.with(spent(30_000, "groceries")).with(spent(5_000, "leisure"))
+        // The salary, due on the 5th, is still to come: it is with today.
+        assertEquals(listOf("31: Aluguel!", "10: Luz!", "9: Salário!", "2: leisure5000=, groceries30000="), line(now))
+        assertEquals(listOf("31: Aluguel!", "11: Luz!, Salário!"), line(finances, on = "2026-12-11"))
+        // Settled, it is on the day of its entry, once.
+        assertEquals(listOf("31: Aluguel!", "10: Luz!", "9: Salário="), line(finances.settle(salary, december, today)))
+        // In another month, on the due day.
+        assertEquals(listOf("30: Aluguel!", "10: Luz!", "5: Salário!"), line(finances, november))
+        assertEquals(listOf("31: Aluguel!", "10: Luz!", "5: Salário!"), line(finances, january))
+        assertEquals(emptyList<String>(), line(Finances()))
+    }
+
+    @Test
+    fun `a bill settled by an entry moved to another month is still in its own`() {
+        val paid = finances.settle(power, december, today)
+        val moved = paid.with(paid.entries.single().copy(day = day("2027-01-02")))
+        assertEquals(listOf("31: Aluguel!", "10: Luz=", "9: Salário!"), line(moved))
+        assertEquals(listOf("31: Aluguel!", "10: Luz!", "5: Salário!", "2: ${power.entryId(december)}="), line(moved, january))
+    }
+
     @Test
     fun `says how each item stands`() {
         fun status(now: Finances) =

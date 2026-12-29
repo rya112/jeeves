@@ -12,7 +12,9 @@ A data já vem como hoje, e a descrição é opcional. Para uma receita, troque 
 
 ## Ver, mudar e apagar
 
-A aba mostra um mês por vez, com o total de gastos e de receitas; as setas trocam o mês. Toque em um lançamento para mudar ou apagar. Apagar pede confirmação e não tem volta.
+A aba mostra um mês por vez, em uma linha do tempo: o último dia fica em cima, e o mordomo marca hoje. As setas trocam o mês. Toque em um lançamento para mudar ou apagar. Apagar pede confirmação e não tem volta.
+
+Num mês com muitos lançamentos, os mais antigos abrem em **Ver o mês inteiro**.
 
 ## Quanto resta no mês
 
@@ -21,9 +23,9 @@ A aba mostra um mês por vez, com o total de gastos e de receitas; as setas troc
 - a **renda**, com o valor e o dia em que ela entra;
 - as **contas fixas**, com nome, valor e dia do vencimento. Dia 31 vale o último dia nos meses mais curtos.
 
-No topo da aba aparece **Resta**: o que entra no mês (recebido e a receber), menos os gastos e as contas ainda não pagas. Sem renda nem receita, o app mostra só o que foi gasto, sem inventar um saldo. **Gastos por categoria** abre a soma de cada uma.
+No topo da aba aparece **Resta**: o que entra no mês (recebido e a receber), menos os gastos e as contas ainda não pagas. Sem renda nem receita, o app mostra só o que foi gasto, sem inventar um saldo. **Totais, categorias e limites** abre as somas do mês e de cada categoria.
 
-**Pagar uma conta:** toque nela na lista do mês. O app cria o gasto uma única vez, com a data de hoje; tocar de novo desfaz e apaga esse gasto. Se o valor veio diferente, abra o lançamento e corrija. Com a renda é igual, ao receber.
+**Pagar uma conta:** toque nela na linha do mês. Em aberto, ela fica no dia do vencimento ou, se já venceu, junto de hoje. O app cria o gasto uma única vez, com a data de hoje. Para desfazer, desmarque a caixa: o gasto é apagado. Se o valor veio diferente, toque no nome e corrija. Com a renda é igual, ao receber.
 
 - As contas que vencem no dia ou estão atrasadas aparecem na tela Dia e nos [avisos](reminders.md#contas-fixas), só em número.
 - Se você já lançou a conta deste mês à mão, escolha começar no próximo, para não contar duas vezes.
@@ -31,7 +33,7 @@ No topo da aba aparece **Resta**: o que entra no mês (recebido e a receber), me
 
 ## Limites por categoria
 
-Também opcionais. Em **Renda, contas fixas e limites**, toque em uma categoria e digite o máximo para gastar nela por mês. A aba passa a mostrar quanto foi usado e quanto resta, e avisa com texto:
+Também opcionais. Em **Renda, contas fixas e limites**, toque em uma categoria e digite o máximo para gastar nela por mês. **Totais, categorias e limites** mostra quanto foi usado e quanto resta, e o topo da aba avisa com texto:
 
 - a partir de 80%, "Perto do limite";
 - com o valor exato, "Chegou ao limite";

@@ -158,7 +158,7 @@ hide_keyboard
 tap 'text="Mercado"' || fail "The category did not show up."
 scroll_to '^Salvar$' || fail "The button to save did not show up."
 picture 5-entry
-tap 'text="Salvar"' && wait_for '^Lançamentos$' || fail "Saving did not go back to the list."
+tap 'text="Salvar"' && wait_for '^Esconder valores$' || fail "Saving did not go back to the list."
 scroll_to '^Mercado$' || fail "The new entry is not in the list."
 picture 6-finances
 finances | grep -q '"cents":1234,"kind":"EXPENSE","category":"groceries"' || fail "The entry was not stored."
@@ -172,7 +172,7 @@ adb shell settings put system font_scale 1.0
 sleep 2
 scroll_to '^Mercado$' && tap 'text="Mercado"' && wait_for '^Editar lançamento$' || fail "The entry did not open."
 tap 'text="Receita"' && wait_for '^Salário$' && tap 'text="Salário"' || fail "The income categories did not show up."
-scroll_to '^Salvar$' && tap 'text="Salvar"' && wait_for '^Lançamentos$' || fail "Saving the change did not go back to the list."
+scroll_to '^Salvar$' && tap 'text="Salvar"' && wait_for '^Esconder valores$' || fail "Saving the change did not go back to the list."
 finances | grep -q '"cents":1234,"kind":"INCOME","category":"salary"' || fail "The change was not stored."
 # The backup, through Android's own file picker.
 stored="$(finances)"
@@ -205,7 +205,7 @@ tap 'text="jeeves-financas-[^"]*"' && wait_for '^Abrir backup$' || fail "The bac
 type_password Senha wrong-horse && tap 'text="Abrir backup"' && wait_for '^A senha não confere' || fail "A wrong password was not refused."
 type_password Senha correct-horse && tap 'text="Abrir backup"' && wait_for 'com 1 lançamento, de' || fail "The backup did not open."
 picture 11-restore
-scroll_to '^Restaurar$' && tap 'text="Restaurar"' && wait_for '^Lançamentos$' || fail "Restoring did not go back to the list."
+scroll_to '^Restaurar$' && tap 'text="Restaurar"' && wait_for '^Esconder valores$' || fail "Restoring did not go back to the list."
 [ "$(finances)" = "$stored" ] || fail "What was restored is not what was stored."
 echo "Backup: saved encrypted where the person chose, and restored only with the password."
 
@@ -218,7 +218,7 @@ finances | grep -q '"entries":\[\]' || fail "The deleted entry is still stored."
 # Income and a fixed bill: what is left counts both, and paying the bill makes one entry, which can be undone.
 fill() { hide_keyboard; scroll_to "$1" && tap "text=\"$1\"" && sleep 1 && adb shell input text "$2" && sleep 1 && hide_keyboard; }
 zero='R[^"]*0,00'
-tap 'text="Renda, contas fixas e limites"' && wait_for '^[+] Nova renda$' && tap 'text="[+] Nova renda"' && wait_for '^Nome$' || fail "The form for the income did not open."
+scroll_to '^Renda, contas fixas e limites$' && tap 'text="Renda, contas fixas e limites"' && wait_for '^[+] Nova renda$' && tap 'text="[+] Nova renda"' && wait_for '^Nome$' || fail "The form for the income did not open."
 fill "$zero" 500000 && fill 'Dia em que entra[^"]*' 5 && scroll_to '^Salvar$' && tap 'text="Salvar"' && wait_for '^Todo dia 5$' || fail "The income was not saved."
 scroll_to '^[+] Nova conta fixa$' && tap 'text="[+] Nova conta fixa"' && wait_for '^Conta fixa$' || fail "The form for the bill did not open."
 fill Nome Aluguel && fill "$zero" 150000 && fill 'Dia do vencimento[^"]*' 31 || fail "The bill could not be filled in."
@@ -234,7 +234,7 @@ scroll_to '^Aluguel$' && tap 'text="Aluguel"' && wait_for '^Paga$' && [ "$(paid)
 # Leaving the tab and coming back goes to its top.
 tap 'text="Dia"' && tap 'text="Finanças"' && scroll_to '^Passou R.+500,00 do limite$' || fail "The screen did not say that the limit was passed."
 picture 15-limit
-scroll_to '^Paga$' && tap 'text="Paga"' && wait_for '^Vence ' && [ "$(paid)" -eq 0 ] || fail "Paying the bill could not be undone."
+scroll_to '^Paga: Aluguel$' && tap 'content-desc="Paga: Aluguel"' && wait_for '^Vence ' && [ "$(paid)" -eq 0 ] || fail "Paying the bill could not be undone."
 
 # A made-up statement, through Android's file picker: shown before it is stored, never twice, and undone.
 statement="$(dirname "$backup_file")/smoke.ofx"
@@ -293,7 +293,7 @@ tap 'text="Ajustes"' && scroll_to '^Proteger Finanças$' && tap 'text="Proteger 
 type_pin() { adb shell input text 1234 && adb shell input keyevent ENTER; }
 tap 'text="Finanças"' && wait_for '^Finanças do Jeeves$' || fail "Finances opened without asking who it is."
 type_pin
-wait_for '^Lançamentos$' || fail "Finances did not open with the PIN."
+wait_for '^Esconder valores$' || fail "Finances did not open with the PIN."
 secure_window || fail "The protected screen can be captured."
 tap 'content-desc="Novo lançamento"' && wait_for '^Valor$' && sleep 1 && adb shell input text 55 && wait_for '0,55$' || fail "The new entry did not open under the lock."
 adb shell input keyevent HOME
