@@ -290,7 +290,7 @@ private fun TabBar(
         .windowInsetsPadding(
             WindowInsets.navigationBars.union(WindowInsets.displayCutout).only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal),
         ).fillMaxWidth()
-        .padding(horizontal = 16.dp, vertical = 10.dp),
+        .padding(horizontal = 16.dp, vertical = 6.dp),
     horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
     verticalAlignment = Alignment.CenterVertically,
 ) {

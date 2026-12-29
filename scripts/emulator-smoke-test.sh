@@ -47,10 +47,14 @@ fail() {
   exit 1
 }
 
-# Waits until the screen shows the text (up to ~60 s).
+# Shows what is further down: the emulator's screen is small.
+swipe_up() { adb shell input swipe 160 420 160 220 300; }
+
+# Waits until the screen shows the text (up to ~60 s); if it takes long, looks further down too.
 wait_for() {
-  for _ in $(seq 1 25); do
+  for try in $(seq 1 25); do
     if read_screen && grep -qE "$1" emulator/text.txt; then return 0; fi
+    if [ "$try" -gt 10 ]; then swipe_up; fi
     sleep 1
   done
   return 1
@@ -60,7 +64,7 @@ wait_for() {
 scroll_to() {
   for _ in $(seq 1 8); do
     if read_screen && grep -qE "$1" emulator/text.txt; then return 0; fi
-    adb shell input swipe 160 420 160 220 300
+    swipe_up
     sleep 1
   done
   return 1
@@ -69,7 +73,7 @@ scroll_to() {
 # Taps the centre of the first element with exactly this attribute.
 tap() {
   local bounds
-  for _ in $(seq 1 10); do
+  for try in $(seq 1 10); do
     if read_screen; then
       bounds=$(grep -oE "<node[^>]*$1[^>]*>" emulator/screen.xml | head -1 | grep -oE 'bounds="[^"]*"' | grep -oE '[0-9]+' | tr '\n' ' ')
       # shellcheck disable=SC2086
@@ -79,6 +83,7 @@ tap() {
         return 0
       fi
     fi
+    if [ "$try" -gt 4 ]; then swipe_up; fi
     sleep 1
   done
   return 1
@@ -118,7 +123,7 @@ echo "Google: without Google services, the app says so and keeps working."
 
 # Reminders.
 tap 'text="Ajustes"' && wait_for 'Não vinculada' || fail "Settings did not show up."
-tap 'text="Resumo da manhã"' && wait_for '^Ligar avisos$' || fail "The Reminders screen did not show up."
+tap 'text="Resumo da manhã"' && scroll_to '^Ligar avisos$' || fail "The Reminders screen did not show up."
 tap 'text="Ligar avisos"' || fail "Button to turn the reminders on not found."
 tap 'resource-id="com.android.permissioncontroller:id/permission_allow_button"' || fail "Android did not ask for the permission."
 wait_for 'Avisos ligados' || fail "The reminders did not turn on."
