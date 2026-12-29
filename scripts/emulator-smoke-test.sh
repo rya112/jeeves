@@ -47,8 +47,8 @@ fail() {
   exit 1
 }
 
-# Shows what is further down: the emulator's screen is small.
-swipe_up() { adb shell input swipe 160 420 160 220 300; }
+# Shows what is further down: the emulator's screen is small. Above the keypad of a new entry.
+swipe_up() { adb shell input swipe 160 270 160 90 300; }
 
 # Waits until the screen shows the text (up to ~60 s); if it takes long, looks further down too.
 wait_for() {
@@ -62,7 +62,7 @@ wait_for() {
 
 # Scrolls down until the text shows up.
 scroll_to() {
-  for _ in $(seq 1 8); do
+  for _ in $(seq 1 10); do
     if read_screen && grep -qE "$1" emulator/text.txt; then return 0; fi
     swipe_up
     sleep 1
@@ -149,12 +149,12 @@ sleep 1
 app_sh 'cat no_backup/settings.json' | grep -q '"protect":false' || fail "Turning the protection off was not stored."
 tap 'text="Finanças"' && wait_for 'Nenhum lançamento neste mês' || fail "The Finances screen did not show up again."
 if secure_window; then fail "Without the protection, the Finances screen still cannot be captured."; fi
-tap 'content-desc="Novo lançamento"' && wait_for '^Valor$' || fail "The new entry did not open."
-sleep 1
-adb shell input text 1234
-wait_for '^R\$.+12,34$' || fail "The typed amount did not show up."
+# On the app's own keypad.
+press() { local digit; for digit in "$@"; do tap "text=\"$digit\"" || return 1; done; }
+tap 'content-desc="Novo lançamento"' && wait_for '^Gastei ' || fail "The new entry did not open."
+press 1 2 3 4 4 && tap 'content-desc="Apagar o último número"' || fail "The keypad did not show up."
+wait_for '^Gastei R.+12,34 em' || fail "The typed amount did not show up."
 picture 4-entry-typing
-hide_keyboard
 tap 'text="Mercado"' || fail "The category did not show up."
 scroll_to '^Salvar$' || fail "The button to save did not show up."
 picture 5-entry
@@ -277,7 +277,7 @@ echo damaged | app_write no_backup/finances.json
 open_app
 tap 'text="Finanças"' && wait_for 'Não foi possível ler os seus dados' || fail "The damaged file was not reported."
 tap 'content-desc="Novo lançamento"' && sleep 2 && read_screen || fail "The button to add is gone."
-if grep -q '^Valor$' emulator/text.txt; then fail "A new entry is offered over a damaged file."; fi
+if grep -q '^Gastei ' emulator/text.txt; then fail "A new entry is offered over a damaged file."; fi
 picture 18-damaged
 [ "$(finances | tr -d '\r')" = damaged ] || fail "The damaged file was changed."
 app_sh 'rm no_backup/finances.json'
@@ -295,7 +295,7 @@ tap 'text="Finanças"' && wait_for '^Finanças do Jeeves$' || fail "Finances ope
 type_pin
 wait_for '^Esconder valores$' || fail "Finances did not open with the PIN."
 secure_window || fail "The protected screen can be captured."
-tap 'content-desc="Novo lançamento"' && wait_for '^Valor$' && sleep 1 && adb shell input text 55 && wait_for '0,55$' || fail "The new entry did not open under the lock."
+tap 'content-desc="Novo lançamento"' && wait_for '^Gastei ' && press 5 5 && wait_for '0,55' || fail "The new entry did not open under the lock."
 adb shell input keyevent HOME
 sleep 2
 open_app
@@ -307,7 +307,7 @@ for _ in 1 2 3; do
 done
 wait_for '^Desbloquear$' || fail "Refusing to confirm did not keep the tab closed."
 if grep -q '0,55' emulator/text.txt; then fail "The entry shows behind the lock."; fi
-tap 'text="Desbloquear"' && wait_for '^Finanças do Jeeves$' && type_pin && wait_for '0,55$' || fail "What was being typed was lost."
+tap 'text="Desbloquear"' && wait_for '^Finanças do Jeeves$' && type_pin && wait_for '0,55' || fail "What was being typed was lost."
 adb shell locksettings clear --old 1234 >/dev/null
 echo "Lock: opens only with the PIN, closes when leaving, and keeps what was being typed."
 echo "Finances: adds, changes and deletes without Google, counts income, bills and limits, and leaves a damaged file alone."

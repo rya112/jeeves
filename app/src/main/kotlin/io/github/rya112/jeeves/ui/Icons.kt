@@ -12,6 +12,8 @@ import androidx.compose.ui.unit.dp
 object Icons {
     val Today =
         icon("M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4")
+    val Close = icon("M6 6l12 12M18 6L6 18")
+    val Erase = icon("M9 6h11v12H9l-6-6zM12.5 9.5l5 5M17.5 9.5l-5 5")
     val Add = icon("M12 5v14M5 12h14")
     val Finances = icon("M4 7h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h11M16 13h.01")
     val Lock = icon("M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3")

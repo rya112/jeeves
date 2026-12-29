@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -38,6 +39,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import io.github.rya112.jeeves.AppModel
 import io.github.rya112.jeeves.core.Entry
 import io.github.rya112.jeeves.core.EntryKind
@@ -216,6 +218,9 @@ private fun MonthPicker(
         if (month.year == thisYear) monthName(month) else monthLabel(month),
         Modifier.weight(1f).semantics { heading() },
         textAlign = TextAlign.Center,
+        // With large text, smaller rather than cut.
+        autoSize = TextAutoSize.StepBased(minFontSize = 9.sp, maxFontSize = Type.section.fontSize, stepSize = 0.5.sp),
+        maxLines = 1,
         style = Type.section,
     )
     IconButton(onClick = { show(month.plusMonths(1)) }) { Icon(Icons.Next, "Próximo mês") }

@@ -3,6 +3,7 @@ package io.github.rya112.jeeves.core
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Test
+import java.time.LocalDate
 import java.time.YearMonth
 
 class MoneyTest {
@@ -68,5 +69,26 @@ class MoneyTest {
     @Test
     fun `names the month`() {
         assertEquals("Dezembro de 2026", monthLabel(YearMonth.of(2026, 12)))
+    }
+
+    @Test
+    fun `types on the app's keypad`() {
+        assertEquals(1_800, listOf("1", "8", "00").fold(0L, ::centsWithKey))
+        assertEquals(0, centsWithKey(0, "00"))
+        assertEquals(MAX_CENTS, centsWithKey(MAX_CENTS, "1"))
+    }
+
+    @Test
+    fun `says the entry in a sentence`() {
+        val today = LocalDate.parse("2026-12-29")
+
+        fun sentence(
+            kind: EntryKind,
+            category: String?,
+            day: String,
+        ) = entrySentence(kind, 1_800, category, LocalDate.parse(day), today).joinToString("") { it.text }.replace('\u00A0', ' ')
+        assertEquals("Gastei R$ 18,00 em Comer fora, hoje.", sentence(EntryKind.EXPENSE, "Comer fora", "2026-12-29"))
+        assertEquals("Recebi R$ 18,00 de Salário, sáb 05/12.", sentence(EntryKind.INCOME, "Salário", "2026-12-05"))
+        assertEquals("Gastei R$ 18,00 em …, ontem.", sentence(EntryKind.EXPENSE, null, "2026-12-28"))
     }
 }
