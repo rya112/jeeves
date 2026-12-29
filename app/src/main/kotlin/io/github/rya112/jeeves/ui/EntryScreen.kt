@@ -163,7 +163,7 @@ fun EntryScreen(
                         SecondaryButton("Mudar a data") { pickDay(context, day) { day = it } }
                         if (description == null) SecondaryButton("+ Descrição") { description = "" }
                         if (stored != null) {
-                            DeleteButton("Apagar este lançamento?", "Não dá para desfazer.", "Apagar lançamento", modifier = Modifier) {
+                            DeleteButton("Apagar este lançamento?", "Não dá para desfazer.", "Apagar lançamento", wide = false) {
                                 failed = !model.deleteEntry(id)
                                 if (!failed) close(null)
                             }
@@ -276,10 +276,10 @@ fun DeleteButton(
     consequence: String,
     action: String,
     label: String = "Apagar",
-    modifier: Modifier = Modifier.fillMaxWidth(),
+    wide: Boolean = true,
     delete: () -> Unit,
 ) {
     var asking by rememberSaveable { mutableStateOf(false) }
-    SecondaryButton(label, modifier) { asking = true }
+    SecondaryButton(label, if (wide) Modifier.fillMaxWidth() else Modifier) { asking = true }
     if (asking) Confirm(question, consequence, action, { asking = false }, delete)
 }
