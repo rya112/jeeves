@@ -217,16 +217,22 @@ tap 'text="Apagar lançamento"' && wait_for 'Nenhum lançamento neste mês' || f
 finances | grep -q '"entries":\[\]' || fail "The deleted entry is still stored."
 
 # Income and a fixed bill: what is left counts both, and paying the bill makes one entry, which can be undone.
-fill() { hide_keyboard; scroll_to "$1" && tap "text=\"$1\"" && sleep 1 && adb shell input text "$2" && sleep 1 && hide_keyboard; }
-zero='R[^"]*0,00'
-scroll_to '^Renda, contas fixas e limites$' && tap 'text="Renda, contas fixas e limites"' && wait_for '^[+] Nova renda$' && tap 'text="[+] Nova renda"' && wait_for '^Nome$' || fail "The form for the income did not open."
-fill "$zero" 500000 && fill 'Dia em que entra[^"]*' 5 && scroll_to '^Salvar$' && tap 'text="Salvar"' && wait_for '^Todo dia 5$' || fail "The income was not saved."
-scroll_to '^[+] Nova conta fixa$' && tap 'text="[+] Nova conta fixa"' && wait_for '^Conta fixa$' || fail "The form for the bill did not open."
-fill Nome Aluguel && fill "$zero" 150000 && fill 'Dia do vencimento[^"]*' 31 || fail "The bill could not be filled in."
+set_amount() { tap 'text="Valor por mês"' && wait_for '^Pronto$' && press "$@" && tap 'text="Pronto"' && sleep 1; }
+choose_day() { tap "text=\"$1 todo dia\"" && wait_for '^Cancelar$' && tap "text=\"$2\"" && sleep 1; }
+scroll_to '^Renda, contas fixas e limites$' && tap 'text="Renda, contas fixas e limites"' && wait_for '^[+] Nova conta fixa$' || fail "The plan of the month did not open."
+tap 'text="Renda"' && wait_for '^[+] Nova renda$' && tap 'text="[+] Nova renda"' && wait_for '^Falta: valor, dia$' || fail "The form for the income did not open."
+set_amount 5 00 00 0 && wait_for '^R.+5[.]000,00$' && choose_day Entra 5 && wait_for '^Salvar$' && tap 'text="Salvar"' && wait_for '^Dia 5$' || fail "The income was not saved."
+tap 'text="Contas"' && wait_for '^[+] Nova conta fixa$' && tap 'text="[+] Nova conta fixa"' && wait_for '^Falta: valor, nome, dia$' || fail "The form for the bill did not open."
+tap 'text="Nome"' && wait_for '^Pronto$' && sleep 1 && adb shell input text Aluguel && sleep 1 && hide_keyboard && tap 'text="Pronto"' && sleep 1 && wait_for '^Aluguel$' || fail "The bill could not be named."
+tap 'text="Valor por mês"' && wait_for '^Pronto$' && press 1 5 00 00 || fail "The keypad of the bill did not show up."
+picture 13-bill-amount
+tap 'text="Pronto"' && sleep 1 && choose_day Vence 31 && wait_for '^Salvar$' || fail "The bill could not be filled in."
 picture 13-bill
-scroll_to '^Salvar$' && tap 'text="Salvar"' && wait_for '^Contas fixas$' && scroll_to '^Todo dia 31$' || fail "The bill was not saved."
-scroll_to '^Casa$' && tap 'text="Casa"' && wait_for '^Limite: Casa$' && fill "$zero" 100000 && scroll_to '^Salvar$' && tap 'text="Salvar"' || fail "The limit could not be filled in."
-wait_for '^Todo dia 5$' && finances | grep -q '"limits":.*"category":"home","cents":100000' || fail "The limit was not saved."
+tap 'text="Salvar"' && wait_for '^Dia 31$' || fail "The bill was not saved."
+picture 13-plan
+tap 'text="Limites"' && tap 'text="[+] Novo limite"' && wait_for '^Limite em qual categoria' && tap 'text="Casa"' && wait_for '^Limite: Casa$' || fail "The form for the limit did not open."
+press 1 00 00 0 && wait_for '^Até R.+1[.]000,00 por mês em Casa' && tap 'text="Salvar"' || fail "The limit could not be filled in."
+wait_for '^Limites somados$' && finances | grep -q '"limits":.*"category":"home","cents":100000' || fail "The limit was not saved."
 adb shell input keyevent BACK
 wait_for '^R.+3[.]500,00$' || fail "What is left is not the income minus the bill."
 picture 14-summary

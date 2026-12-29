@@ -104,6 +104,7 @@ fun JeevesScreens(
     // The entry, the bill or income, or the category of the limit, being added or changed.
     var openId by rememberSaveable { mutableStateOf("") }
     var newKind by rememberSaveable { mutableStateOf(EntryKind.EXPENSE) }
+    var planTab by rememberSaveable { mutableStateOf(PlanTab.BILLS) }
     // What was typed survives the lock: leaving to look something up must not lose it.
     val drafts = rememberSaveableStateHolder()
     val go = { to: Screen ->
@@ -136,8 +137,8 @@ fun JeevesScreens(
     val welcome = screen == Screen.TODAY && model.google == null && model.finances.recurring.none { it.kind == EntryKind.EXPENSE }
     StatusBarOver(dark = welcome)
 
-    // It has its own scroll and, in the place of the tabs, the keypad.
-    val entering = screen == Screen.ENTRY && !locked
+    // They have their own scroll and, in the place of the tabs, the keypad.
+    val entering = (screen == Screen.ENTRY || screen == Screen.RECURRING_ITEM || screen == Screen.LIMIT) && !locked
     val typing = WindowInsets.ime.getBottom(LocalDensity.current) > 0
 
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).imePadding()) {
@@ -199,6 +200,8 @@ fun JeevesScreens(
                         Page {
                             RecurringScreen(
                                 model,
+                                planTab,
+                                showTab = { planTab = it },
                                 add = { kind ->
                                     newKind = kind
                                     open(Screen.RECURRING_ITEM, UUID.randomUUID().toString())
@@ -212,13 +215,13 @@ fun JeevesScreens(
 
                     Screen.RECURRING_ITEM -> {
                         drafts.SaveableStateProvider(openId) {
-                            Page { RecurringItemScreen(model, openId, newKind, close = { go(Screen.RECURRING) }) }
+                            RecurringItemScreen(model, openId, newKind, close = { go(Screen.RECURRING) })
                         }
                     }
 
                     Screen.LIMIT -> {
                         drafts.SaveableStateProvider(openId) {
-                            Page { LimitScreen(model, openId, close = { go(Screen.RECURRING) }) }
+                            LimitScreen(model, openId, close = { go(Screen.RECURRING) })
                         }
                     }
 

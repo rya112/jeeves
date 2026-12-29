@@ -115,4 +115,10 @@ class MoneyTest {
         assertNull(monthSummary(alone, december).left)
         assertEquals(alone, (parseFinances(financesToJson(alone)) as StoredFinances.Loaded).finances)
     }
+
+    @Test
+    fun `says a limit in a sentence`() {
+        val sentence = limitSentence(80_000, "Mercado").joinToString("") { it.text }.replace('\u00A0', ' ')
+        assertEquals("Até R$ 800,00 por mês em Mercado.", sentence)
+    }
 }

@@ -32,6 +32,9 @@ data class Recurring(
     fun entryId(month: YearMonth): String = "$id@$month"
 }
 
+val Recurring.categoryLabel: String
+    get() = labelOf(category, kind)
+
 /** One recurring item in one month. */
 data class MonthItem(
     val recurring: Recurring,
