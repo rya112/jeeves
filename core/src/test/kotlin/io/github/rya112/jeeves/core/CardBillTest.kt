@@ -51,11 +51,19 @@ class CardBillTest {
             )
         assertEquals(2, bill.unreadable)
         assertEquals(listOf(31_245L, 234_567L, 5_990L, 145_000L), bill.lines.map { it.cents })
-        assertEquals(listOf("groceries", null, null, "leisure"), bill.lines.map { it.category })
+        assertEquals(listOf("groceries", null, "shopping", "leisure"), bill.lines.map { it.category })
         assertEquals(EntryKind.INCOME, bill.lines[2].kind)
         assertEquals("HOTEL \"X\"; CENTRO", bill.lines[3].description)
         assertTrue(bill.lines.all { it.card })
-        val preview = previewOf(bill, Finances()).associate { it.line.description to it.chosen }
+        val lines = previewOf(bill, Finances())
+        assertEquals(
+            "shopping" to EntryType.REFUND,
+            lines.single { it.line.kind == EntryKind.INCOME && it.chosen }.let {
+                it.category to
+                    it.type
+            },
+        )
+        val preview = lines.associate { it.line.description to it.chosen }
         assertEquals(false, preview["PAGAMENTO RECEBIDO"])
         assertEquals(3, preview.values.count { it })
     }

@@ -34,11 +34,60 @@ internal fun labelOf(
     Category.entries.find { it.id == category }?.label
         ?: if (kind == EntryKind.EXPENSE) Category.OTHER_EXPENSE.label else Category.OTHER_INCOME.label
 
+/** What an entry is for the person. */
+enum class EntryType(
+    val label: String,
+    val kind: EntryKind,
+    /** Whose categories it has. */
+    val categories: EntryKind,
+) {
+    EXPENSE("Gasto", EntryKind.EXPENSE, EntryKind.EXPENSE),
+    INCOME("Receita", EntryKind.INCOME, EntryKind.INCOME),
+
+    /** Money that came back from an expense: it takes from what was spent in the category, and is not income. */
+    REFUND("Estorno", EntryKind.INCOME, EntryKind.EXPENSE),
+}
+
+/** A refund is stored as money received in a category of expenses. */
+internal fun typeOf(
+    category: String,
+    kind: EntryKind,
+): EntryType =
+    when {
+        kind == EntryKind.EXPENSE -> EntryType.EXPENSE
+        categoriesOf(EntryKind.EXPENSE).any { it.id == category } -> EntryType.REFUND
+        else -> EntryType.INCOME
+    }
+
+val Entry.type: EntryType
+    get() = typeOf(category, kind)
+
+/** The category, saying so when it is a refund. */
+val Entry.typeLabel: String
+    get() = typeLabelOf(category, kind)
+
+internal fun typeLabelOf(
+    category: String,
+    kind: EntryKind,
+): String = (if (typeOf(category, kind) == EntryType.REFUND) "Estorno: " else "") + labelOf(category, kind)
+
+/** What these entries took from the pocket: the expenses, less the refunds. Below zero if more came back. */
+internal fun List<Entry>.spent(): Long =
+    sumOf {
+        when (it.type) {
+            EntryType.EXPENSE -> it.cents
+            EntryType.REFUND -> -it.cents
+            EntryType.INCOME -> 0
+        }
+    }
+
 /** What one month shows. */
 data class MonthEntries(
     /** Latest day first; within a day, the last one added first. */
     val entries: List<Entry>,
+    /** Less the refunds. */
     val spent: Long,
+    /** Without the refunds. */
     val received: Long,
 )
 
@@ -47,9 +96,8 @@ fun entriesOfMonth(
     month: YearMonth,
 ): MonthEntries {
     val ofMonth = entries.filter { YearMonth.from(it.day) == month }
-
-    fun total(kind: EntryKind) = ofMonth.filter { it.kind == kind }.sumOf { it.cents }
-    return MonthEntries(ofMonth.reversed().sortedByDescending { it.day }, total(EntryKind.EXPENSE), total(EntryKind.INCOME))
+    val received = ofMonth.filter { it.type == EntryType.INCOME }.sumOf { it.cents }
+    return MonthEntries(ofMonth.reversed().sortedByDescending { it.day }, ofMonth.spent(), received)
 }
 
 /** "R$ 1.234,56", with a space that does not break the line; "-R$ 1,00" below zero. */
@@ -83,13 +131,18 @@ fun centsWithKey(
 
 /** "Gastei R$ 18,00 em Comer fora, hoje."; "…" in the place of the category until there is one. */
 fun entrySentence(
-    kind: EntryKind,
+    type: EntryType,
     cents: Long,
     category: String?,
     day: LocalDate,
     today: LocalDate,
 ): List<SentencePart> {
-    val (verb, link) = if (kind == EntryKind.EXPENSE) "Gastei " to " em " else "Recebi " to " de "
+    val (verb, link) =
+        when (type) {
+            EntryType.EXPENSE -> "Gastei " to " em "
+            EntryType.INCOME -> "Recebi " to " de "
+            EntryType.REFUND -> "Recebi de volta " to " de "
+        }
     return listOf(
         SentencePart(verb),
         SentencePart(formatCents(cents), chosen = true),

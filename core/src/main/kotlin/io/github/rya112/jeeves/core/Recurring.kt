@@ -71,7 +71,7 @@ data class MonthSummary(
     val toReceive: Long,
     /** What is left after everything; `null` without any income, as there is nothing to compare with. */
     val left: Long?,
-    /** Spent in each category, the largest first. */
+    /** Spent in each category, less its refunds, the largest first. */
     val byCategory: List<Pair<String, Long>>,
 )
 
@@ -104,9 +104,10 @@ fun monthSummary(
         left = if (comesIn == 0L) null else comesIn - ofMonth.spent - toPay,
         byCategory =
             ofMonth.entries
-                .filter { it.kind == EntryKind.EXPENSE }
+                .filter { it.type != EntryType.INCOME }
                 .groupBy { it.categoryLabel }
-                .map { (label, entries) -> label to entries.sumOf { it.cents } }
+                .map { (label, entries) -> label to entries.spent() }
+                .filter { it.second != 0L }
                 .sortedByDescending { it.second },
     )
 }

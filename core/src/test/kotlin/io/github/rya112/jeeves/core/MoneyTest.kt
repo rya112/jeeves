@@ -48,7 +48,7 @@ class MoneyTest {
         val a = entry("a", "2026-12-01", 100)
         val b = entry("b", "2026-12-31", 250)
         val c = entry("c", "2026-12-01", 30)
-        val salary = entry("d", "2026-12-05", 500_000, EntryKind.INCOME)
+        val salary = entry("d", "2026-12-05", 500_000, EntryKind.INCOME).copy(category = "salary")
         val others = listOf(entry("e", "2026-11-30", 7), entry("f", "2027-01-01", 7), entry("g", "2025-12-01", 7))
         assertEquals(
             MonthEntries(listOf(b, salary, c, a), spent = 380, received = 500_000),
@@ -83,12 +83,36 @@ class MoneyTest {
         val today = LocalDate.parse("2026-12-29")
 
         fun sentence(
-            kind: EntryKind,
+            type: EntryType,
             category: String?,
             day: String,
-        ) = entrySentence(kind, 1_800, category, LocalDate.parse(day), today).joinToString("") { it.text }.replace('\u00A0', ' ')
-        assertEquals("Gastei R$ 18,00 em Comer fora, hoje.", sentence(EntryKind.EXPENSE, "Comer fora", "2026-12-29"))
-        assertEquals("Recebi R$ 18,00 de Salário, sáb 05/12.", sentence(EntryKind.INCOME, "Salário", "2026-12-05"))
-        assertEquals("Gastei R$ 18,00 em …, ontem.", sentence(EntryKind.EXPENSE, null, "2026-12-28"))
+        ) = entrySentence(type, 1_800, category, LocalDate.parse(day), today).joinToString("") { it.text }.replace('\u00A0', ' ')
+        assertEquals("Gastei R$ 18,00 em Comer fora, hoje.", sentence(EntryType.EXPENSE, "Comer fora", "2026-12-29"))
+        assertEquals("Recebi R$ 18,00 de Salário, sáb 05/12.", sentence(EntryType.INCOME, "Salário", "2026-12-05"))
+        assertEquals("Recebi de volta R$ 18,00 de Compras, hoje.", sentence(EntryType.REFUND, "Compras", "2026-12-29"))
+        assertEquals("Gastei R$ 18,00 em …, ontem.", sentence(EntryType.EXPENSE, null, "2026-12-28"))
+    }
+
+    @Test
+    fun `a refund takes from what was spent, and is not income`() {
+        val december = YearMonth.of(2026, 12)
+        val refund = entry("r", "2026-12-20", 300, EntryKind.INCOME)
+        val salary = entry("s", "2026-12-05", 5_000, EntryKind.INCOME).copy(category = "salary")
+        val home = entry("h", "2026-12-02", 700).copy(category = "home")
+        val finances = Finances(listOf(entry("a", "2026-12-01", 1_000), home, refund, salary))
+        assertEquals(listOf(EntryType.EXPENSE, EntryType.EXPENSE, EntryType.REFUND, EntryType.INCOME), finances.entries.map { it.type })
+        assertEquals("Estorno: Mercado", refund.typeLabel)
+        assertEquals("Mercado", refund.categoryLabel)
+        val month = entriesOfMonth(finances.entries, december)
+        assertEquals(1_400L to 5_000L, month.spent to month.received)
+        val summary = monthSummary(finances, december)
+        assertEquals(3_600L, summary.left)
+        assertEquals(listOf("Mercado" to 700L, "Casa" to 700L), summary.byCategory.sortedByDescending { it.first })
+        assertEquals(700L, limitsOfMonth(finances.withLimit("groceries", 900, december), december).single().used)
+        // Of an expense of another month: more came back than went out, and there is still no income.
+        val alone = Finances(listOf(refund))
+        assertEquals(-300L, entriesOfMonth(alone.entries, december).spent)
+        assertNull(monthSummary(alone, december).left)
+        assertEquals(alone, (parseFinances(financesToJson(alone)) as StoredFinances.Loaded).finances)
     }
 }

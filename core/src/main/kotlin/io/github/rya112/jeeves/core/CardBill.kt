@@ -82,7 +82,7 @@ internal fun parseCardBill(text: String): Statement? {
                 kind = kind,
                 description = "${it.description.take(MAX_DESCRIPTION - it.installment.length - 1).trim()} ${it.installment}".trim(),
                 card = true,
-                category = if (kind == EntryKind.EXPENSE) categories[comparable(it.category)]?.id else null,
+                category = categories[comparable(it.category)]?.id,
                 note = if (day == it.day) null else "Parcela da compra de ${fullDate(it.day)}, contada no período desta fatura.",
             )
         }

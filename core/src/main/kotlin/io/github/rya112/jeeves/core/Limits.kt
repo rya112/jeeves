@@ -73,13 +73,13 @@ fun limitsOfMonth(
     finances: Finances,
     month: YearMonth,
 ): List<LimitUse> {
-    val spent = entriesOfMonth(finances.entries, month).entries.filter { it.kind == EntryKind.EXPENSE }
+    val entries = entriesOfMonth(finances.entries, month).entries
     return finances.limits
         .map { it.category }
         .distinct()
         .mapNotNull { category ->
             finances.limitOf(category, month)?.let { limit ->
-                LimitUse(labelOf(category, EntryKind.EXPENSE), limit, spent.filter { it.category == category }.sumOf { it.cents })
+                LimitUse(labelOf(category, EntryKind.EXPENSE), limit, entries.filter { it.category == category }.spent())
             }
         }.sortedByDescending { it.used.toDouble() / it.limit }
 }

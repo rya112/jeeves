@@ -141,4 +141,21 @@ class ImportTest {
         assertEquals(listOf(false, false, false, true, true), lines.map { it.chosen })
         assertEquals("salary", lines.last().category)
     }
+
+    @Test
+    fun `knows a refund, in the category of its purchase`() {
+        val finances = Finances(listOf(byHand(1, "2026-11-01", "Loja Sol", "home")))
+        val lines =
+            preview(
+                finances,
+                line("a", 5, "2026-12-05", "Estorno de Loja Sol", EntryKind.INCOME),
+                line("b", 6, "2026-12-04", "ESTORNO PIX", EntryKind.INCOME),
+                line("c", 7, "2026-12-03", "CASHBACK", EntryKind.INCOME).copy(card = true),
+                line("d", 8, "2026-12-02", "PIX RECEBIDO", EntryKind.INCOME),
+            )
+        assertEquals(listOf("home", "other_expense", "other_expense", "other_income"), lines.map { it.category })
+        assertEquals(List(3) { EntryType.REFUND } + EntryType.INCOME, lines.map { it.type })
+        assertEquals(listOf(false, false, true, false), lines.map { it.note != null })
+        assertEquals("Estorno: Casa", lines.first().categoryLabel)
+    }
 }
