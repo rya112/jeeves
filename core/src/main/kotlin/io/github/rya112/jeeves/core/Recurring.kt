@@ -111,6 +111,46 @@ fun monthSummary(
     )
 }
 
+/** One line of a day: an entry, a bill or income still open, or both when the entry settled it. */
+data class MonthRow(
+    val item: MonthItem?,
+    val entry: Entry?,
+)
+
+data class MonthDay(
+    val day: LocalDate,
+    /** What is still open first, then the last entry added first. */
+    val rows: List<MonthRow>,
+)
+
+/**
+ * The month as one line, the last day first. A bill or income is on the day it was settled or, still
+ * open, on its due day; if that day of the current month is over, it is with today, as it is still to
+ * be done.
+ */
+fun monthLine(
+    finances: Finances,
+    month: YearMonth,
+    today: LocalDate,
+): List<MonthDay> {
+    val summary = monthSummary(finances, month)
+    val items = summary.bills + summary.income
+    val itemOf = items.mapNotNull { item -> item.settledBy?.let { it.id to item } }.toMap()
+    val entries = entriesOfMonth(finances.entries, month).entries.map { it.day to MonthRow(itemOf[it.id], it) }
+    val shown = entries.mapNotNullTo(HashSet()) { (_, row) -> row.entry?.id }
+    val current = YearMonth.from(today) == month
+    val others =
+        items.filter { it.settledBy?.id !in shown }.map { item ->
+            // Settled by an entry that was moved to another month, it stays on its due day.
+            val late = current && item.settledBy == null && item.due < today
+            (if (late) today else item.due) to MonthRow(item, item.settledBy)
+        }
+    return (others + entries)
+        .groupBy({ it.first }, { it.second })
+        .map { (day, rows) -> MonthDay(day, rows) }
+        .sortedByDescending { it.day }
+}
+
 /**
  * Marks it as paid or received in that month. The entry is of today or, in another month, of the
  * due day, so that it counts in the month it settles.

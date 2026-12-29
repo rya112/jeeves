@@ -13,6 +13,7 @@ class DatesAndBriefingTest {
     fun `writes the days`() {
         assertEquals("ter 08/12", shortDay(LocalDate.parse("2026-12-08")))
         assertEquals("sex 01/01", shortDay(LocalDate.parse("2027-01-01")))
+        assertEquals("ter 8", dayOfMonth(LocalDate.parse("2026-12-08")))
         assertEquals("Terça, 22 de dezembro", longDay(LocalDate.parse("2026-12-22")))
         assertEquals("Domingo, 7 de março", longDay(LocalDate.parse("2027-03-07")))
         assertEquals(

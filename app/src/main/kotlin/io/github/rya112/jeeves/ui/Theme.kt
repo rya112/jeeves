@@ -91,6 +91,7 @@ object Type {
     val label = body.copy(fontSize = 13.sp)
     val strong = body.copy(fontWeight = FontWeight.SemiBold)
     val title = body.copy(fontSize = 34.sp, lineHeight = 1.1.em, fontWeight = FontWeight.Bold, letterSpacing = (-0.02).em)
+    val amount = title.copy(fontSize = 44.sp, letterSpacing = (-0.03).em)
     val section = body.copy(fontSize = 18.sp, fontWeight = FontWeight.Bold)
     val focus = body.copy(fontSize = 23.sp, lineHeight = 1.2.em, fontWeight = FontWeight.Bold)
 }
