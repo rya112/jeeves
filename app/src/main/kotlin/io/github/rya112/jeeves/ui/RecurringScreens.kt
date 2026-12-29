@@ -1,37 +1,54 @@
 package io.github.rya112.jeeves.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import io.github.rya112.jeeves.AppModel
 import io.github.rya112.jeeves.core.Category
 import io.github.rya112.jeeves.core.EntryKind
 import io.github.rya112.jeeves.core.Recurring
 import io.github.rya112.jeeves.core.categoriesOf
-import io.github.rya112.jeeves.core.formatCents
 import io.github.rya112.jeeves.core.limitOf
+import io.github.rya112.jeeves.core.limitSentence
 import io.github.rya112.jeeves.core.monthLabel
+import io.github.rya112.jeeves.core.recurringSentence
 import java.time.YearMonth
 
 const val PLAN_TITLE = "Renda, contas fixas e limites"
 private const val MAX_NAME = 40
+private const val DAYS_IN_ROW = 5
 
 /** The income, the bills that come back every month and the limits. All of it is optional. */
 @Composable
@@ -90,15 +107,20 @@ fun LimitScreen(
         failed = !model.saveLimit(id, limit)
         if (!failed) close()
     }
-    LinkText("← $PLAN_TITLE", color = MaterialTheme.colorScheme.onSurfaceVariant, onClick = close)
-    Title("Limite: ${category.label}")
-    AmountField(cents, focus = stored == null) { cents = it }
-    Hint("Vale deste mês em diante, até você mudar. Os meses anteriores ficam como estavam.")
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        PrimaryButton("Salvar", enabled = cents > 0) { save(cents) }
-        if (stored != null) SecondaryButton("Tirar o limite", Modifier.fillMaxWidth()) { save(null) }
+    KeypadForm(
+        title = "Limite: ${category.label}",
+        close = close,
+        sentence = limitSentence(cents, category.label),
+        cents = cents,
+        changeCents = { cents = it },
+        problem = if (failed) model.financeProblem?.message else null,
+        saveLabel = if (cents == 0L) "Digite o valor" else "Salvar",
+        canSave = cents > 0,
+        save = { save(cents) },
+    ) {
+        Hint("Vale deste mês em diante, até você mudar. Os meses anteriores ficam como estavam.")
+        if (stored != null) SecondaryButton("Tirar o limite") { save(null) }
     }
-    if (failed) model.financeProblem?.let { Problem(it.message) }
 }
 
 /** Adds a bill or income, or changes the stored one with this id. */
@@ -115,62 +137,116 @@ fun RecurringItemScreen(
     val income = kind == EntryKind.INCOME
     var name by rememberSaveable { mutableStateOf(stored?.name ?: if (income) "Salário" else "") }
     var cents by rememberSaveable { mutableStateOf(stored?.cents ?: 0L) }
-    var day by rememberSaveable { mutableStateOf(stored?.day?.toString().orEmpty()) }
+    var day by rememberSaveable { mutableStateOf(stored?.day) }
     var category by rememberSaveable { mutableStateOf(stored?.category ?: if (income) Category.SALARY.id else Category.HOME.id) }
     var from by rememberSaveable { mutableStateOf(stored?.from ?: thisMonth) }
     var failed by rememberSaveable { mutableStateOf(false) }
+    var choosingDay by rememberSaveable { mutableStateOf(false) }
 
-    LinkText("← $PLAN_TITLE", color = MaterialTheme.colorScheme.onSurfaceVariant, onClick = close)
-    Title(if (income) "Renda" else "Conta fixa")
-    OutlinedTextField(
-        value = name,
-        onValueChange = { name = it.take(MAX_NAME) },
-        modifier = Modifier.fillMaxWidth(),
-        label = { Text("Nome") },
-        singleLine = true,
-        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Next),
-    )
-    AmountField(cents, focus = false) { cents = it }
-    OutlinedTextField(
-        value = day,
-        onValueChange = { typed -> day = typed.filter { it in '0'..'9' }.take(2) },
-        modifier = Modifier.fillMaxWidth(),
-        label = { Text(if (income) "Dia em que entra (1 a 31)" else "Dia do vencimento (1 a 31)") },
-        singleLine = true,
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
-    )
-    val validDay = day.toIntOrNull()?.takeIf { it in 1..31 }
-    if (validDay != null && validDay > 28) Hint("Nos meses mais curtos, vale o último dia.")
-    Section("Categoria") {
-        val categories = categoriesOf(kind)
-        Choices(categories, categories.find { it.id == category }, { it.label }) { category = it.id }
-    }
-    if (stored == null) {
-        Section("Começa em") {
-            Choices(listOf(thisMonth, thisMonth.plusMonths(1)), from, ::monthLabel) { from = it }
-            Hint("Se você já lançou ${if (income) "a renda" else "a conta"} deste mês, comece no próximo para não contar duas vezes.")
+    val chosenDay = day
+    val saveLabel =
+        when {
+            cents == 0L -> "Digite o valor"
+            name.isBlank() -> "Escreva o nome"
+            chosenDay == null -> "Escolha o dia"
+            else -> "Salvar"
         }
-    } else {
-        Hint("Os meses já ${if (income) "recebidos" else "pagos"} não mudam.")
-    }
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        PrimaryButton("Salvar", enabled = name.isNotBlank() && cents > 0 && validDay != null) {
-            if (validDay != null) {
-                failed = !model.saveRecurring(Recurring(id, name.trim(), cents, validDay, kind, category, from))
+    KeypadForm(
+        title = (if (stored == null) "Nova " else "Editar ") + if (income) "renda" else "conta fixa",
+        close = close,
+        sentence = recurringSentence(kind, cents, name, chosenDay),
+        cents = cents,
+        changeCents = { cents = it },
+        problem = if (failed) model.financeProblem?.message else null,
+        saveLabel = saveLabel,
+        canSave = cents > 0 && name.isNotBlank() && chosenDay != null,
+        save = {
+            if (chosenDay != null) {
+                failed = !model.saveRecurring(Recurring(id, name.trim(), cents, chosenDay, kind, category, from))
                 if (!failed) close()
             }
-        }
-        if (name.isBlank() || cents == 0L || validDay == null) Hint("Para salvar, informe o nome, o valor e o dia.")
-        if (stored != null) {
-            DeleteButton(
-                if (income) "Apagar esta renda?" else "Apagar esta conta fixa?",
-                "Ela deixa de aparecer em todos os meses. O que já foi ${if (income) "recebido" else "pago"} continua nos lançamentos.",
-                if (income) "Apagar renda" else "Apagar conta",
-            ) {
-                failed = !model.deleteRecurring(id)
-                if (!failed) close()
+        },
+    ) {
+        OutlinedTextField(
+            value = name,
+            onValueChange = { name = it.take(MAX_NAME) },
+            modifier = Modifier.fillMaxWidth(),
+            label = { Text("Nome") },
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
+        )
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            SecondaryButton(if (chosenDay == null) "Escolher o dia" else "Mudar o dia") { choosingDay = true }
+            if (stored != null) {
+                DeleteButton(
+                    if (income) "Apagar esta renda?" else "Apagar esta conta fixa?",
+                    "Ela deixa de aparecer em todos os meses. O que já foi ${if (income) "recebido" else "pago"} continua nos lançamentos.",
+                    if (income) "Apagar renda" else "Apagar conta",
+                    wide = false,
+                ) {
+                    failed = !model.deleteRecurring(id)
+                    if (!failed) close()
+                }
             }
         }
+        if (chosenDay != null && chosenDay > 28) Hint("Nos meses mais curtos, vale o último dia.")
+        Section("Categoria") {
+            val categories = categoriesOf(kind)
+            Choices(categories, categories.find { it.id == category }, { it.label }) { category = it.id }
+        }
+        if (stored == null) {
+            Section("Começa em") {
+                Choices(listOf(thisMonth, thisMonth.plusMonths(1)), from, ::monthLabel) { from = it }
+                Hint("Se você já lançou ${if (income) "a renda" else "a conta"} deste mês, comece no próximo para não contar duas vezes.")
+            }
+        } else {
+            Hint("Os meses já ${if (income) "recebidos" else "pagos"} não mudam.")
+        }
     }
-    if (failed) model.financeProblem?.let { Problem(it.message) }
+    if (choosingDay) {
+        DayDialog(if (income) "Dia em que entra" else "Dia do vencimento", chosenDay, close = { choosingDay = false }) { day = it }
+    }
 }
+
+/** The days of any month, all in sight: one tap, and nothing to type. */
+@Composable
+private fun DayDialog(
+    title: String,
+    selected: Int?,
+    close: () -> Unit,
+    choose: (Int) -> Unit,
+) = AlertDialog(
+    onDismissRequest = close,
+    title = { Text(title, style = Type.section) },
+    text = {
+        Column(Modifier.verticalScroll(rememberScrollState()).selectableGroup()) {
+            for (days in (1..31).chunked(DAYS_IN_ROW)) {
+                Row {
+                    for (day in days) {
+                        val chosen = day == selected
+                        Box(
+                            Modifier
+                                .weight(1f)
+                                .heightIn(min = 48.dp)
+                                .clip(CircleShape)
+                                .background(if (chosen) MaterialTheme.colorScheme.primary else Color.Transparent)
+                                .selectable(chosen, role = Role.RadioButton) {
+                                    choose(day)
+                                    close()
+                                },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            val color = if (chosen) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
+                            Text("$day", color = color, style = Type.strong)
+                        }
+                    }
+                    // The last row keeps the width of the others.
+                    if (days.size < DAYS_IN_ROW) Spacer(Modifier.weight((DAYS_IN_ROW - days.size).toFloat()))
+                }
+            }
+        }
+    },
+    confirmButton = {},
+    dismissButton = { TextButton(onClick = close) { Text("Cancelar", style = Type.strong) } },
+    containerColor = MaterialTheme.colorScheme.surfaceContainer,
+)

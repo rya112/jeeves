@@ -32,6 +32,23 @@ data class Recurring(
     fun entryId(month: YearMonth): String = "$id@$month"
 }
 
+/** "Pago R$ 1.500,00 de Aluguel, todo dia 31."; "…" in the place of what is missing. */
+fun recurringSentence(
+    kind: EntryKind,
+    cents: Long,
+    name: String,
+    day: Int?,
+): List<SentencePart> =
+    listOf(
+        SentencePart(if (kind == EntryKind.EXPENSE) "Pago " else "Recebo "),
+        SentencePart(formatCents(cents), chosen = true),
+        SentencePart(" de "),
+        SentencePart(name.trim().ifEmpty { "…" }, chosen = true),
+        SentencePart(", todo dia "),
+        SentencePart(day?.toString() ?: "…", chosen = true),
+        SentencePart("."),
+    )
+
 /** One recurring item in one month. */
 data class MonthItem(
     val recurring: Recurring,

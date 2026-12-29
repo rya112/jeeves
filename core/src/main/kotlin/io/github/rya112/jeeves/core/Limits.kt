@@ -34,6 +34,13 @@ fun Finances.withLimit(
     return others.copy(limits = others.limits + Limit(category, cents, month))
 }
 
+/** "Até R$ 800,00 por mês em Mercado." */
+fun limitSentence(
+    cents: Long,
+    category: String,
+): List<SentencePart> =
+    listOf(SentencePart("Até "), SentencePart(formatCents(cents), chosen = true), SentencePart(" por mês em $category."))
+
 enum class LimitState {
     WITHIN,
     NEAR,

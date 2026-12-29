@@ -115,4 +115,12 @@ class MoneyTest {
         assertNull(monthSummary(alone, december).left)
         assertEquals(alone, (parseFinances(financesToJson(alone)) as StoredFinances.Loaded).finances)
     }
+
+    @Test
+    fun `says a bill, an income and a limit in a sentence`() {
+        fun List<SentencePart>.text() = joinToString("") { it.text }.replace('\u00A0', ' ')
+        assertEquals("Pago R$ 1.500,00 de Aluguel, todo dia 31.", recurringSentence(EntryKind.EXPENSE, 150_000, "Aluguel ", 31).text())
+        assertEquals("Recebo R$ 0,00 de …, todo dia ….", recurringSentence(EntryKind.INCOME, 0, " ", null).text())
+        assertEquals("Até R$ 800,00 por mês em Mercado.", limitSentence(80_000, "Mercado").text())
+    }
 }

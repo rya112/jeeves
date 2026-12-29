@@ -218,14 +218,14 @@ finances | grep -q '"entries":\[\]' || fail "The deleted entry is still stored."
 
 # Income and a fixed bill: what is left counts both, and paying the bill makes one entry, which can be undone.
 fill() { hide_keyboard; scroll_to "$1" && tap "text=\"$1\"" && sleep 1 && adb shell input text "$2" && sleep 1 && hide_keyboard; }
-zero='R[^"]*0,00'
+choose_day() { scroll_to '^Escolher o dia$' && tap 'text="Escolher o dia"' && wait_for '^Cancelar$' && tap "text=\"$1\"" && wait_for "todo dia $1[.]\$"; }
 scroll_to '^Renda, contas fixas e limites$' && tap 'text="Renda, contas fixas e limites"' && wait_for '^[+] Nova renda$' && tap 'text="[+] Nova renda"' && wait_for '^Nome$' || fail "The form for the income did not open."
-fill "$zero" 500000 && fill 'Dia em que entra[^"]*' 5 && scroll_to '^Salvar$' && tap 'text="Salvar"' && wait_for '^Todo dia 5$' || fail "The income was not saved."
-scroll_to '^[+] Nova conta fixa$' && tap 'text="[+] Nova conta fixa"' && wait_for '^Conta fixa$' || fail "The form for the bill did not open."
-fill Nome Aluguel && fill "$zero" 150000 && fill 'Dia do vencimento[^"]*' 31 || fail "The bill could not be filled in."
+press 5 00 00 0 && choose_day 5 && wait_for '^Recebo R.+5[.]000,00 de Salário' && scroll_to '^Salvar$' && tap 'text="Salvar"' && wait_for '^Todo dia 5$' || fail "The income was not saved."
+scroll_to '^[+] Nova conta fixa$' && tap 'text="[+] Nova conta fixa"' && wait_for '^Nova conta fixa$' || fail "The form for the bill did not open."
+press 1 5 00 00 && fill Nome Aluguel && choose_day 31 && wait_for '^Pago R.+1[.]500,00 de Aluguel' || fail "The bill could not be filled in."
 picture 13-bill
 scroll_to '^Salvar$' && tap 'text="Salvar"' && wait_for '^Contas fixas$' && scroll_to '^Todo dia 31$' || fail "The bill was not saved."
-scroll_to '^Casa$' && tap 'text="Casa"' && wait_for '^Limite: Casa$' && fill "$zero" 100000 && scroll_to '^Salvar$' && tap 'text="Salvar"' || fail "The limit could not be filled in."
+scroll_to '^Casa$' && tap 'text="Casa"' && wait_for '^Limite: Casa$' && press 1 00 00 0 && wait_for '^Até R.+1[.]000,00 por mês em Casa' && scroll_to '^Salvar$' && tap 'text="Salvar"' || fail "The limit could not be filled in."
 wait_for '^Todo dia 5$' && finances | grep -q '"limits":.*"category":"home","cents":100000' || fail "The limit was not saved."
 adb shell input keyevent BACK
 wait_for '^R.+3[.]500,00$' || fail "What is left is not the income minus the bill."
