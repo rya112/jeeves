@@ -218,7 +218,13 @@ finances | grep -q '"entries":\[\]' || fail "The deleted entry is still stored."
 
 # Income and a fixed bill: what is left counts both, and paying the bill makes one entry, which can be undone.
 fill() { hide_keyboard; scroll_to "$1" && tap "text=\"$1\"" && sleep 1 && adb shell input text "$2" && sleep 1 && hide_keyboard; }
-choose_day() { scroll_to '^Escolher o dia$' && tap 'text="Escolher o dia"' && wait_for '^Cancelar$' && tap "text=\"$1\"" && wait_for "todo dia $1[.]\$"; }
+# The button may be further down than the sentence: back to the top to read it.
+choose_day() {
+  scroll_to '^Escolher o dia$' && tap 'text="Escolher o dia"' && wait_for '^Cancelar$' && tap "text=\"$1\"" || return 1
+  sleep 1
+  for _ in 1 2 3; do adb shell input swipe 160 100 160 280 300; done
+  wait_for "todo dia $1[.]\$"
+}
 scroll_to '^Renda, contas fixas e limites$' && tap 'text="Renda, contas fixas e limites"' && wait_for '^[+] Nova renda$' && tap 'text="[+] Nova renda"' && wait_for '^Nome$' || fail "The form for the income did not open."
 press 5 00 00 0 && choose_day 5 && wait_for '^Recebo R.+5[.]000,00 de Salário' && scroll_to '^Salvar$' && tap 'text="Salvar"' && wait_for '^Todo dia 5$' || fail "The income was not saved."
 scroll_to '^[+] Nova conta fixa$' && tap 'text="[+] Nova conta fixa"' && wait_for '^Nova conta fixa$' || fail "The form for the bill did not open."
