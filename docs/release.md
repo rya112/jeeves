@@ -45,9 +45,9 @@ O APK de teste (artefato `jeeves-test-apk` do CI, nos PRs e na `main`) é o mesm
 
 ## Para quem publica
 
-Ainda não há versão publicada nem chave de assinatura. O ambiente `release` já existe: ele só aceita tags `v*` e pede aprovação antes de publicar. Falta criar a chave, como abaixo.
+A chave de assinatura já existe, e a impressão digital do certificado está em `.github/release-certificate.sha256`. O ambiente `release` só aceita tags `v*` e pede aprovação antes de publicar.
 
-### Uma vez: a chave de assinatura
+### Uma vez: a chave de assinatura (já feito)
 
 A chave fica fora do repositório. As cópias são duas: uma no gerenciador de senhas e outra como segredo do GitHub. Sem ela não há como publicar atualizações que o Android aceite, e quem já instalou teria de desinstalar.
 
