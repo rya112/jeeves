@@ -104,6 +104,7 @@ fun JeevesScreens(
     // The entry, the bill or income, or the category of the limit, being added or changed.
     var openId by rememberSaveable { mutableStateOf("") }
     var newKind by rememberSaveable { mutableStateOf(EntryKind.EXPENSE) }
+    var planTab by rememberSaveable { mutableStateOf(PlanTab.BILLS) }
     // What was typed survives the lock: leaving to look something up must not lose it.
     val drafts = rememberSaveableStateHolder()
     val go = { to: Screen ->
@@ -199,6 +200,8 @@ fun JeevesScreens(
                         Page {
                             RecurringScreen(
                                 model,
+                                planTab,
+                                showTab = { planTab = it },
                                 add = { kind ->
                                     newKind = kind
                                     open(Screen.RECURRING_ITEM, UUID.randomUUID().toString())

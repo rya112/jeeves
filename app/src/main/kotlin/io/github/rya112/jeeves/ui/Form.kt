@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
@@ -27,14 +28,19 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -48,13 +54,14 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import io.github.rya112.jeeves.core.SentencePart
 import io.github.rya112.jeeves.core.centsWithKey
-import io.github.rya112.jeeves.core.type
+import kotlinx.coroutines.launch
 
 /** Below this height there is no room for the keypad and the rest at once: everything scrolls. */
 private val ROOM_FOR_KEYPAD = 480.dp
@@ -63,34 +70,22 @@ private val KEYS = listOf(listOf("1", "2", "3"), listOf("4", "5", "6"), listOf("
 private const val ERASE = "⌫"
 
 /**
- * A sentence that is filled in, with the amount typed on the app's own keypad. It scrolls by itself, so
- * that the keypad and the button to save stay in sight, and takes the place of the tabs.
+ * A form that takes the place of the tabs. It scrolls by itself, so that the controls, with the button to
+ * save, stay in sight.
  */
 @Composable
-fun KeypadForm(
+fun PinnedForm(
     title: String,
     close: () -> Unit,
-    sentence: List<SentencePart>,
-    cents: Long,
-    changeCents: (Long) -> Unit,
-    problem: String?,
-    /** Says what is missing while it cannot be saved. */
-    saveLabel: String,
-    canSave: Boolean,
-    save: () -> Unit,
+    controls: @Composable ColumnScope.() -> Unit,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    // The phone's keyboard, for texts, takes the place of the keypad.
-    val typing = WindowInsets.ime.getBottom(LocalDensity.current) > 0
-    val controls: @Composable () -> Unit = {
+    val bottom: @Composable () -> Unit = {
         Column(
             Modifier.widthIn(max = 640.dp).padding(horizontal = 20.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            if (problem != null) Problem(problem)
-            if (!typing) Keypad { key -> changeCents(if (key == ERASE) cents / 10 else centsWithKey(cents, key)) }
-            PrimaryButton(saveLabel, enabled = canSave, onClick = save)
-        }
+            content = controls,
+        )
     }
     // Clear of Android's own buttons, as there are no tabs below.
     val bars = WindowInsets.navigationBars.union(WindowInsets.displayCutout).only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal)
@@ -109,14 +104,88 @@ fun KeypadForm(
                         Box(Modifier.weight(1f)) { SectionTitle(title) }
                         IconButton(onClick = close) { Icon(Icons.Close, "Fechar") }
                     }
-                    Sentence(sentence)
                     content()
                 }
-                if (!pinned) controls()
+                if (!pinned) bottom()
             }
-            if (pinned) controls()
+            if (pinned) bottom()
         }
     }
+}
+
+/** A sentence that is filled in, with the amount typed on the app's own keypad. */
+@Composable
+fun KeypadForm(
+    title: String,
+    close: () -> Unit,
+    sentence: List<SentencePart>,
+    cents: Long,
+    changeCents: (Long) -> Unit,
+    problem: String?,
+    /** Says what is missing while it cannot be saved. */
+    saveLabel: String,
+    canSave: Boolean,
+    save: () -> Unit,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    // The phone's keyboard, for texts, takes the place of the keypad.
+    val typing = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+    PinnedForm(
+        title,
+        close,
+        controls = {
+            if (problem != null) Problem(problem)
+            if (!typing) Keypad(cents, changeCents)
+            PrimaryButton(saveLabel, enabled = canSave, onClick = save)
+        },
+    ) {
+        Sentence(sentence)
+        content()
+    }
+}
+
+/** What there is to choose or type for one field, over the form. `content` gets how to close it. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun FieldSheet(
+    title: String,
+    close: () -> Unit,
+    content: @Composable ColumnScope.(hide: () -> Unit) -> Unit,
+) {
+    val state = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded))
+    val scope = rememberCoroutineScope()
+    ModalBottomSheet(
+        onDismissRequest = close,
+        sheetState = state,
+        containerColor = MaterialTheme.colorScheme.background,
+        contentColor = MaterialTheme.colorScheme.onBackground,
+    ) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .imePadding()
+                .padding(start = 20.dp, end = 20.dp, bottom = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            SectionTitle(title)
+            content { scope.launch { state.hide() }.invokeOnCompletion { if (!state.isVisible) close() } }
+        }
+    }
+}
+
+/** One field of a form: what it is, what it has now, and one tap to change it. */
+@Composable
+fun FieldRow(
+    label: String,
+    /** `null` while it is missing. */
+    value: String?,
+    change: () -> Unit,
+) = ListRow(Modifier.clickable(onClickLabel = "Mudar", role = Role.Button, onClick = change)) {
+    Text(label, Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant)
+    val color = if (value == null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onBackground
+    Text(value ?: "Preencher", Modifier.weight(1f), color = color, textAlign = TextAlign.End, style = Type.strong)
+    Icon(Icons.Next, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
 /** What is being stored, in words; read aloud again as it changes. */
@@ -134,26 +203,28 @@ private fun Sentence(parts: List<SentencePart>) {
 
 /** Fills from the cents, so there is no comma to type. */
 @Composable
-private fun Keypad(press: (String) -> Unit) =
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        for (keys in KEYS) {
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                for (key in keys) {
-                    Box(
-                        Modifier
-                            .weight(1f)
-                            .heightIn(min = 48.dp)
-                            .clip(RoundedCornerShape(18.dp))
-                            .background(MaterialTheme.colorScheme.surfaceContainer)
-                            .clickable(role = Role.Button) { press(key) },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        if (key == ERASE) Icon(Icons.Erase, "Apagar o último número") else Text(key, style = Type.focus)
-                    }
+fun Keypad(
+    cents: Long,
+    change: (Long) -> Unit,
+) = Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    for (keys in KEYS) {
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            for (key in keys) {
+                Box(
+                    Modifier
+                        .weight(1f)
+                        .heightIn(min = 48.dp)
+                        .clip(RoundedCornerShape(18.dp))
+                        .background(MaterialTheme.colorScheme.surfaceContainer)
+                        .clickable(role = Role.Button) { change(if (key == ERASE) cents / 10 else centsWithKey(cents, key)) },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (key == ERASE) Icon(Icons.Erase, "Apagar o último número") else Text(key, style = Type.focus)
                 }
             }
         }
     }
+}
 
 /** One option out of a few, all in sight. */
 @Composable

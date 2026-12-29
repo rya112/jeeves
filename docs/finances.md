@@ -21,10 +21,12 @@ Num mês com muitos lançamentos, os mais antigos abrem em **Ver o mês inteiro*
 
 ## Quanto resta no mês
 
-É opcional, e dá para completar depois. Toque em **Renda, contas fixas e limites** e cadastre:
+É opcional, e dá para completar depois. Toque em **Renda, contas fixas e limites**, escolha a aba **Renda** ou **Contas** e cadastre:
 
 - a **renda**, com o valor e o dia em que ela entra;
 - as **contas fixas**, com nome, valor e dia do vencimento. Dia 31 vale o último dia nos meses mais curtos.
+
+Toque em cada campo para preencher; o botão diz o que falta. Cada aba mostra a soma do mês.
 
 No topo da aba aparece **Resta**: o que entra no mês (recebido e a receber), menos os gastos e as contas ainda não pagas. Sem renda nem receita, o app mostra só o que foi gasto, sem inventar um saldo. **Totais, categorias e limites** abre as somas do mês e de cada categoria.
 
@@ -36,7 +38,7 @@ No topo da aba aparece **Resta**: o que entra no mês (recebido e a receber), me
 
 ## Limites por categoria
 
-Também opcionais. Em **Renda, contas fixas e limites**, toque em uma categoria e digite, no teclado da tela, o máximo para gastar nela por mês. **Totais, categorias e limites** mostra quanto foi usado e quanto resta, e o topo da aba avisa com texto:
+Também opcionais. Em **Renda, contas fixas e limites**, na aba **Limites**, toque em **+ Novo limite**, escolha a categoria e digite o máximo para gastar nela por mês. Para mudar ou tirar, toque no limite. **Totais, categorias e limites** mostra quanto foi usado e quanto resta, e o topo da aba avisa com texto:
 
 - a partir de 80%, "Perto do limite";
 - com o valor exato, "Chegou ao limite";

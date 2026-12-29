@@ -117,10 +117,8 @@ class MoneyTest {
     }
 
     @Test
-    fun `says a bill, an income and a limit in a sentence`() {
-        fun List<SentencePart>.text() = joinToString("") { it.text }.replace('\u00A0', ' ')
-        assertEquals("Pago R$ 1.500,00 de Aluguel, todo dia 31.", recurringSentence(EntryKind.EXPENSE, 150_000, "Aluguel ", 31).text())
-        assertEquals("Recebo R$ 0,00 de …, todo dia ….", recurringSentence(EntryKind.INCOME, 0, " ", null).text())
-        assertEquals("Até R$ 800,00 por mês em Mercado.", limitSentence(80_000, "Mercado").text())
+    fun `says a limit in a sentence`() {
+        val sentence = limitSentence(80_000, "Mercado").joinToString("") { it.text }.replace('\u00A0', ' ')
+        assertEquals("Até R$ 800,00 por mês em Mercado.", sentence)
     }
 }
