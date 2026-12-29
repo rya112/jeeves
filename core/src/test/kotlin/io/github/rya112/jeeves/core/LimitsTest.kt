@@ -74,7 +74,7 @@ class LimitsTest {
                     spent(5_000, day = "2026-11-30"),
                     spent(900, "home"),
                     spent(700, "leisure"),
-                    spent(100, "home", kind = EntryKind.INCOME),
+                    spent(100, "salary", kind = EntryKind.INCOME),
                 ),
             ).withLimit("groceries", 1_000, november).withLimit("home", 1_000, november)
         assertEquals(listOf(LimitUse("Casa", 1_000, 900), LimitUse("Mercado", 1_000, 500)), limitsOfMonth(finances, december))

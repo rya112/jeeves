@@ -11,6 +11,8 @@ A aba **Finanças** guarda o que a pessoa gasta e recebe. Ela funciona sem o Goo
 
 A data já vem como hoje; troque em **Mudar a data**. A descrição é opcional. Para uma receita, troque **Gasto** por **Receita**.
 
+**Estorno** é o dinheiro que voltou de um gasto. Escolha a categoria da compra: ele diminui o gasto dela e o do mês, também no limite, e não conta como receita. Vale no mês em que o dinheiro voltou; se a compra foi em outro mês, o gasto pode ficar abaixo de zero.
+
 ## Ver, mudar e apagar
 
 A aba mostra um mês por vez, em uma linha do tempo: o último dia fica em cima, e o mordomo marca hoje. As setas trocam o mês. Toque em um lançamento para mudar ou apagar. Apagar pede confirmação e não tem volta.
@@ -68,7 +70,7 @@ A fatura sai em PDF, XLS ou CSV; o app lê o **CSV**. Prefira a fatura já fecha
 - **Compras no lugar do pagamento.** Cada compra vira um gasto. O pagamento recebido vem desmarcado, porque senão o mesmo dinheiro contaria duas vezes. Se o pagamento da fatura já estiver no app, a tela aponta qual é, para você apagar.
 - **Mês:** cada compra conta no dia em que foi feita, e não no vencimento.
 - **Parcelas:** o C6 às vezes repete a data da compra original. Nesse caso, a parcela conta no mesmo dia do mês, dentro do período da fatura, que o app deduz pela última compra.
-- **Estornos** entram como "Outras receitas".
+- **Estornos** e outros créditos no cartão diminuem o gasto da categoria: a da compra, se o app a reconhece pelo nome, a do C6 ou "Outros gastos". No extrato da conta, só o que o banco chama de estorno. Os importados por uma versão anterior continuam como "Outras receitas"; troque-os para **Estorno** no lançamento.
 - **Compras em dólar** entram pelo valor em reais da fatura.
 
 ## Proteção

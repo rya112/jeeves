@@ -65,7 +65,7 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import io.github.rya112.jeeves.AppModel
 import io.github.rya112.jeeves.core.Entry
-import io.github.rya112.jeeves.core.EntryKind
+import io.github.rya112.jeeves.core.EntryType
 import io.github.rya112.jeeves.core.SentencePart
 import io.github.rya112.jeeves.core.categoriesOf
 import io.github.rya112.jeeves.core.categoryLabel
@@ -74,6 +74,7 @@ import io.github.rya112.jeeves.core.centsWithKey
 import io.github.rya112.jeeves.core.entrySentence
 import io.github.rya112.jeeves.core.formatCents
 import io.github.rya112.jeeves.core.settlesRecurring
+import io.github.rya112.jeeves.core.type
 import java.time.LocalDate
 
 private const val MAX_DESCRIPTION = 60
@@ -96,20 +97,20 @@ fun EntryScreen(
 ) {
     val today = model.now.toLocalDate()
     val stored = remember(id) { model.finances.entries.find { it.id == id } }
-    var kind by rememberSaveable { mutableStateOf(stored?.kind ?: EntryKind.EXPENSE) }
+    var type by rememberSaveable { mutableStateOf(stored?.type ?: EntryType.EXPENSE) }
     var cents by rememberSaveable { mutableStateOf(stored?.cents ?: 0L) }
     var category by rememberSaveable { mutableStateOf(stored?.category) }
     var day by rememberSaveable { mutableStateOf(stored?.day ?: today) }
     var description by rememberSaveable { mutableStateOf(stored?.description) }
     var failed by rememberSaveable { mutableStateOf(false) }
 
-    val categories = categoriesOf(kind)
+    val categories = categoriesOf(type.categories)
     // One this version does not know shows as "other", and is only changed if the person chooses.
     val chosen = category
     val label = chosen?.let { id -> categories.find { it.id == id }?.label ?: stored?.categoryLabel }
     val save: () -> Unit = {
         if (chosen != null) {
-            failed = !model.saveEntry(Entry(id, day, cents, kind, chosen, description?.trim()?.ifEmpty { null }))
+            failed = !model.saveEntry(Entry(id, day, cents, type.kind, chosen, description?.trim()?.ifEmpty { null }))
             if (!failed) close(day)
         }
     }
@@ -149,11 +150,11 @@ fun EntryScreen(
                         Box(Modifier.weight(1f)) { SectionTitle(if (stored == null) "Novo lançamento" else "Editar lançamento") }
                         IconButton(onClick = { close(null) }) { Icon(Icons.Close, "Fechar") }
                     }
-                    Sentence(entrySentence(kind, cents, label, day, today))
+                    Sentence(entrySentence(type, cents, label, day, today))
                     if (stored?.settlesRecurring != true) {
-                        Choices(EntryKind.entries, kind, { if (it == EntryKind.EXPENSE) "Gasto" else "Receita" }) {
-                            if (it != kind) category = null
-                            kind = it
+                        Choices(EntryType.entries, type, { it.label }) {
+                            if (it.categories != type.categories) category = null
+                            type = it
                         }
                     }
                     Section("Categoria") {

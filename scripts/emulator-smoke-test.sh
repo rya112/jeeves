@@ -155,6 +155,7 @@ tap 'content-desc="Novo lançamento"' && wait_for '^Gastei ' || fail "The new en
 press 1 2 3 4 4 && tap 'content-desc="Apagar o último número"' || fail "The keypad did not show up."
 wait_for '^Gastei R.+12,34 em' || fail "The typed amount did not show up."
 picture 4-entry-typing
+tap 'text="Estorno"' && wait_for '^Recebi de volta R.+12,34 de' && tap 'text="Gasto"' && wait_for '^Gastei ' || fail "A refund could not be chosen."
 tap 'text="Mercado"' || fail "The category did not show up."
 scroll_to '^Salvar$' || fail "The button to save did not show up."
 picture 5-entry
@@ -241,7 +242,7 @@ statement="$(dirname "$backup_file")/smoke.ofx"
 day=$(adb shell date +%Y%m%d | tr -d '\r')
 printf 'OFXHEADER:100\n<OFX><STMTRS><CURDEF>BRL<BANKACCTFROM><BANKID>999<ACCTID>00998877</BANKACCTFROM><BANKTRANLIST>
 <STMTTRN><TRNTYPE>DEBIT<DTPOSTED>%s<TRNAMT>-45.90<FITID>1<MEMO>Smoke Market</STMTTRN>
-<STMTTRN><TRNTYPE>CREDIT<DTPOSTED>%s<TRNAMT>70.00<FITID>2<MEMO>Smoke Refund</STMTTRN></BANKTRANLIST></STMTRS></OFX>' "$day" "$day" > emulator/smoke.ofx
+<STMTTRN><TRNTYPE>CREDIT<DTPOSTED>%s<TRNAMT>70.00<FITID>2<MEMO>ESTORNO Smoke Market</STMTTRN></BANKTRANLIST></STMTRS></OFX>' "$day" "$day" > emulator/smoke.ofx
 adb push emulator/smoke.ofx "$statement" >/dev/null
 adb shell content call --uri content://media --method scan_file --arg "$statement" >/dev/null || true
 choose_statement() {
@@ -251,7 +252,7 @@ scroll_to '^Importar extrato ou fatura$' && tap 'text="Importar extrato ou fatur
 wait_for '^Importar 2 lançamentos$' || fail "The statement was not shown."
 finances | grep -q '"entries":\[\]' || fail "Something was stored before confirming."
 picture 16-statement
-tap 'text="Importar 2 lançamentos"' && wait_for '^2 lançamentos no app[.]$' && finances | grep -q '"cents":4590,"kind":"EXPENSE"' || fail "The statement was not imported."
+tap 'text="Importar 2 lançamentos"' && wait_for '^2 lançamentos no app[.]$' && finances | grep -q '"cents":4590,"kind":"EXPENSE"' && finances | grep -q '"cents":7000,"kind":"INCOME","category":"other_expense"' || fail "The statement was not imported."
 if finances | grep -q 998877; then fail "The number of the account was stored."; fi
 choose_statement && wait_for '^Nada novo neste arquivo[.]$' && tap 'text="Fechar"' || fail "The same statement was offered twice."
 scroll_to '^Desfazer$' && tap 'text="Desfazer"' && wait_for '^Desfazer esta importação' && tap 'text="Desfazer importação"' || fail "The import could not be undone."

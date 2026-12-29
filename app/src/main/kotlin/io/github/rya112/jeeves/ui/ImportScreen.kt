@@ -21,6 +21,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import io.github.rya112.jeeves.AppModel
 import io.github.rya112.jeeves.core.EntryKind
+import io.github.rya112.jeeves.core.EntryType
 import io.github.rya112.jeeves.core.LineStatus
 import io.github.rya112.jeeves.core.PreviewLine
 import io.github.rya112.jeeves.core.Statement
@@ -141,8 +142,8 @@ private fun Preview(
         Problem("$entry já está no app e pode ser o pagamento desta fatura. Se for, apague-o para não contar duas vezes.")
     }
     Card {
-        Total("Gastos marcados", chosen.sum(EntryKind.EXPENSE), hidden)
-        Total("Receitas marcadas", chosen.sum(EntryKind.INCOME), hidden)
+        Total("Gastos marcados", chosen.sum(EntryType.EXPENSE) - chosen.sum(EntryType.REFUND), hidden)
+        Total("Receitas marcadas", chosen.sum(EntryType.INCOME), hidden)
         PrimaryButton(if (chosen.isEmpty()) "Não importar nenhum" else "Importar ${lines(chosen.size)}") {
             onDone(chosen.size, model.importLines(preview, chosen.map { it.line.id }.toSet()))
         }
@@ -176,6 +177,6 @@ private fun LineRow(
     Amount(row.line.cents, hidden, received = row.line.kind == EntryKind.INCOME)
 }
 
-private fun List<PreviewLine>.sum(kind: EntryKind): Long = filter { it.line.kind == kind }.sumOf { it.line.cents }
+private fun List<PreviewLine>.sum(type: EntryType): Long = filter { it.type == type }.sumOf { it.line.cents }
 
 private fun lines(count: Int): String = if (count == 1) "1 lançamento" else "$count lançamentos"

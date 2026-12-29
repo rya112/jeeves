@@ -55,7 +55,10 @@ data class PreviewLine(
         get() = status == LineStatus.NEW
 
     val categoryLabel: String
-        get() = labelOf(category, line.kind)
+        get() = typeLabelOf(category, line.kind)
+
+    val type: EntryType
+        get() = typeOf(category, line.kind)
 }
 
 /** Compares the statement with what is stored. Changes nothing. */
@@ -81,7 +84,16 @@ fun previewOf(
 
     return statement.lines.sortedByDescending { it.day }.map { line ->
         val text = comparable(line.description)
-        val category = categories[line.kind to withoutInstallment(text)] ?: line.category ?: usualCategory(line.kind, text)
+        val category =
+            categories[line.kind to withoutInstallment(text)]
+                ?: if (isRefund(line, text)) {
+                    // The one of the purchase, if it is there with the same name.
+                    categories[EntryKind.EXPENSE to withoutInstallment(text.replace(refundWords, ""))]
+                        ?: line.category
+                        ?: Category.OTHER_EXPENSE.id
+                } else {
+                    line.category?.takeIf { line.kind == EntryKind.EXPENSE } ?: usualCategory(line.kind, text)
+                }
         if (line.id in stored) return@map PreviewLine(line, LineStatus.STORED, category, null)
         if (line.id in decided) return@map PreviewLine(line, LineStatus.LEFT_OUT, category, "Você deixou de fora ou apagou antes.")
 
@@ -116,7 +128,9 @@ fun previewOf(
             }
 
             else -> {
-                PreviewLine(line, LineStatus.NEW, category, line.note)
+                val refund = typeOf(category, line.kind) == EntryType.REFUND
+                val note = "Entra como estorno: diminui o gasto da categoria. Se for o pagamento da fatura, desmarque."
+                PreviewLine(line, LineStatus.NEW, category, line.note ?: note.takeIf { refund && line.card })
             }
         }
     }
@@ -157,6 +171,14 @@ private fun usualCategory(
         "SALARIO" in text -> Category.SALARY.id
         else -> Category.OTHER_INCOME.id
     }
+
+private val refundWords = Regex("^ESTORNO( DE| DA| DO)? ")
+
+/** What comes back to a card is a refund, unless it is its payment; to an account, only if the bank says so. */
+private fun isRefund(
+    line: StatementLine,
+    text: String,
+): Boolean = line.kind == EntryKind.INCOME && (Regex("\\bESTORNO\\b").containsMatchIn(text) || (line.card && !isTransfer(line, text)))
 
 /** Investments, and the payment of the card seen from the card's side. */
 private fun isTransfer(

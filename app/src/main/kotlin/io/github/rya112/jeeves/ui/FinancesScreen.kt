@@ -49,7 +49,6 @@ import io.github.rya112.jeeves.core.MonthDay
 import io.github.rya112.jeeves.core.MonthItem
 import io.github.rya112.jeeves.core.MonthRow
 import io.github.rya112.jeeves.core.backupStatus
-import io.github.rya112.jeeves.core.categoryLabel
 import io.github.rya112.jeeves.core.dayOfMonth
 import io.github.rya112.jeeves.core.entriesOfMonth
 import io.github.rya112.jeeves.core.formatCents
@@ -59,6 +58,7 @@ import io.github.rya112.jeeves.core.monthLine
 import io.github.rya112.jeeves.core.monthName
 import io.github.rya112.jeeves.core.monthSummary
 import io.github.rya112.jeeves.core.status
+import io.github.rya112.jeeves.core.typeLabel
 import java.time.LocalDate
 import java.time.YearMonth
 
@@ -284,7 +284,7 @@ private fun LimitRow(
     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(use.label)
         LinearProgressIndicator(
-            progress = { (use.used.toFloat() / use.limit).coerceAtMost(1f) },
+            progress = { (use.used.toFloat() / use.limit).coerceIn(0f, 1f) },
             modifier = Modifier.fillMaxWidth().clearAndSetSemantics {},
             color = color,
             trackColor = MaterialTheme.colorScheme.surfaceContainer,
@@ -375,8 +375,8 @@ private fun EntryRow(
     val description = entry.description
     // The sign, and not only the colour, tells money received from money spent.
     Described(
-        description ?: entry.categoryLabel,
-        entry.categoryLabel.takeIf { description != null },
+        description ?: entry.typeLabel,
+        entry.typeLabel.takeIf { description != null },
         entry.cents,
         hidden,
         received = entry.kind == EntryKind.INCOME,
