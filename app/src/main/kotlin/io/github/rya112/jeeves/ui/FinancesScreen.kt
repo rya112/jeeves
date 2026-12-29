@@ -53,7 +53,6 @@ fun FinancesScreen(
     model: AppModel,
     month: YearMonth,
     showMonth: (YearMonth) -> Unit,
-    add: () -> Unit,
     edit: (Entry) -> Unit,
     openRecurring: () -> Unit,
     openImport: () -> Unit,
@@ -78,7 +77,6 @@ fun FinancesScreen(
         SecondaryButton("Restaurar um backup ou apagar", Modifier.fillMaxWidth(), onClick = openBackup)
         return
     }
-    PrimaryButton("+ Novo lançamento", onClick = add)
     val shown = remember(model.finances, month) { entriesOfMonth(model.finances.entries, month) }
     val summary = remember(model.finances, month) { monthSummary(model.finances, month) }
     val today = model.now.toLocalDate()
@@ -121,7 +119,7 @@ fun FinancesScreen(
         }
     }
     Section("Lançamentos") {
-        if (shown.entries.isEmpty()) Hint("Nenhum lançamento neste mês.")
+        if (shown.entries.isEmpty()) Hint("Nenhum lançamento neste mês. Toque em + para fazer um.")
         for (entry in shown.entries) EntryRow(entry, today, hidden) { edit(entry) }
         LinkText("Importar extrato ou fatura", Modifier.fillMaxWidth(), onClick = openImport)
     }

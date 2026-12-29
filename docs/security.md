@@ -38,7 +38,7 @@ O que isso **não** cobre:
 - Quem sabe a senha do celular, ou tem a digital cadastrada nele, abre a aba.
 - Sem bloqueio de tela no celular, a aba fica aberta, e o app avisa.
 - Uma foto da tela tirada com outro aparelho.
-- A tela Hoje e os avisos ficam fora do bloqueio. Eles dizem quantas contas vencem ou estão atrasadas, nunca nomes nem valores.
+- A tela Dia e os avisos ficam fora do bloqueio. Eles dizem quantas contas vencem ou estão atrasadas, nunca nomes nem valores.
 
 ## O extrato e a fatura importados
 

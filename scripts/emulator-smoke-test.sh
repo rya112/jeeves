@@ -10,7 +10,7 @@
 #    what is left counts the income and the bills, a passed limit is told, and a bill is paid once and can be undone;
 #    a bank statement is shown, imported only once and undone;
 #    the tab opens only with the phone's PIN, and closes again when leaving the app;
-#    without Google, a bill due today is counted on the Today screen, without its name or amount;
+#    without Google, a bill due today is counted on the Day screen, without its name or amount;
 # 5. with a read of Google stored by the test, every screen shows it, also when a new read fails
 #    and after closing and reopening the app;
 # 6. the morning summary arrives with the event and the bill, and the next one is scheduled, also after the
@@ -47,10 +47,14 @@ fail() {
   exit 1
 }
 
-# Waits until the screen shows the text (up to ~60 s).
+# Shows what is further down: the emulator's screen is small.
+swipe_up() { adb shell input swipe 160 420 160 220 300; }
+
+# Waits until the screen shows the text (up to ~60 s); if it takes long, looks further down too.
 wait_for() {
-  for _ in $(seq 1 25); do
+  for try in $(seq 1 25); do
     if read_screen && grep -qE "$1" emulator/text.txt; then return 0; fi
+    if [ "$try" -gt 10 ]; then swipe_up; fi
     sleep 1
   done
   return 1
@@ -60,7 +64,7 @@ wait_for() {
 scroll_to() {
   for _ in $(seq 1 8); do
     if read_screen && grep -qE "$1" emulator/text.txt; then return 0; fi
-    adb shell input swipe 160 420 160 220 300
+    swipe_up
     sleep 1
   done
   return 1
@@ -69,7 +73,7 @@ scroll_to() {
 # Taps the centre of the first element with exactly this attribute.
 tap() {
   local bounds
-  for _ in $(seq 1 10); do
+  for try in $(seq 1 10); do
     if read_screen; then
       bounds=$(grep -oE "<node[^>]*$1[^>]*>" emulator/screen.xml | head -1 | grep -oE 'bounds="[^"]*"' | grep -oE '[0-9]+' | tr '\n' ' ')
       # shellcheck disable=SC2086
@@ -79,6 +83,7 @@ tap() {
         return 0
       fi
     fi
+    if [ "$try" -gt 4 ]; then swipe_up; fi
     sleep 1
   done
   return 1
@@ -118,7 +123,7 @@ echo "Google: without Google services, the app says so and keeps working."
 
 # Reminders.
 tap 'text="Ajustes"' && wait_for 'Não vinculada' || fail "Settings did not show up."
-tap 'text="Resumo da manhã"' && wait_for '^Ligar avisos$' || fail "The Reminders screen did not show up."
+tap 'text="Resumo da manhã"' && scroll_to '^Ligar avisos$' || fail "The Reminders screen did not show up."
 tap 'text="Ligar avisos"' || fail "Button to turn the reminders on not found."
 tap 'resource-id="com.android.permissioncontroller:id/permission_allow_button"' || fail "Android did not ask for the permission."
 wait_for 'Avisos ligados' || fail "The reminders did not turn on."
@@ -144,7 +149,7 @@ sleep 1
 app_sh 'cat no_backup/settings.json' | grep -q '"protect":false' || fail "Turning the protection off was not stored."
 tap 'text="Finanças"' && wait_for 'Nenhum lançamento neste mês' || fail "The Finances screen did not show up again."
 if secure_window; then fail "Without the protection, the Finances screen still cannot be captured."; fi
-tap 'text="[+] Novo lançamento"' && wait_for '^Valor$' || fail "The new entry did not open."
+tap 'content-desc="Novo lançamento"' && wait_for '^Valor$' || fail "The new entry did not open."
 sleep 1
 adb shell input text 1234
 wait_for '^R\$.+12,34$' || fail "The typed amount did not show up."
@@ -227,7 +232,7 @@ picture 14-summary
 paid() { finances | grep -o '"description":"Aluguel"' | wc -l; }
 scroll_to '^Aluguel$' && tap 'text="Aluguel"' && wait_for '^Paga$' && [ "$(paid)" -eq 1 ] || fail "Paying the bill did not add one entry."
 # Leaving the tab and coming back goes to its top.
-tap 'text="Hoje"' && tap 'text="Finanças"' && scroll_to '^Passou R.+500,00 do limite$' || fail "The screen did not say that the limit was passed."
+tap 'text="Dia"' && tap 'text="Finanças"' && scroll_to '^Passou R.+500,00 do limite$' || fail "The screen did not say that the limit was passed."
 picture 15-limit
 scroll_to '^Paga$' && tap 'text="Paga"' && wait_for '^Vence ' && [ "$(paid)" -eq 0 ] || fail "Paying the bill could not be undone."
 
@@ -271,7 +276,8 @@ adb shell am force-stop "$package"
 echo damaged | app_write no_backup/finances.json
 open_app
 tap 'text="Finanças"' && wait_for 'Não foi possível ler os seus dados' || fail "The damaged file was not reported."
-if grep -q 'Novo lançamento' emulator/text.txt; then fail "A new entry is offered over a damaged file."; fi
+tap 'content-desc="Novo lançamento"' && sleep 2 && read_screen || fail "The button to add is gone."
+if grep -q '^Valor$' emulator/text.txt; then fail "A new entry is offered over a damaged file."; fi
 picture 18-damaged
 [ "$(finances | tr -d '\r')" = damaged ] || fail "The damaged file was changed."
 app_sh 'rm no_backup/finances.json'
@@ -287,37 +293,41 @@ tap 'text="Ajustes"' && scroll_to '^Proteger Finanças$' && tap 'text="Proteger 
 type_pin() { adb shell input text 1234 && adb shell input keyevent ENTER; }
 tap 'text="Finanças"' && wait_for '^Finanças do Jeeves$' || fail "Finances opened without asking who it is."
 type_pin
-wait_for '^[+] Novo lançamento$' || fail "Finances did not open with the PIN."
+wait_for '^Lançamentos$' || fail "Finances did not open with the PIN."
 secure_window || fail "The protected screen can be captured."
-tap 'text="[+] Novo lançamento"' && wait_for '^Valor$' && sleep 1 && adb shell input text 55 && wait_for '0,55$' || fail "The new entry did not open under the lock."
+tap 'content-desc="Novo lançamento"' && wait_for '^Valor$' && sleep 1 && adb shell input text 55 && wait_for '0,55$' || fail "The new entry did not open under the lock."
 adb shell input keyevent HOME
 sleep 2
 open_app
 wait_for '^Finanças do Jeeves$' || fail "Coming back did not ask again."
-adb shell input keyevent BACK
-wait_for '^Desbloquear$' || { adb shell input keyevent BACK; wait_for '^Desbloquear$'; } || fail "Refusing to confirm did not keep the tab closed."
+# The first one may only close the keyboard.
+for _ in 1 2 3; do
+  if read_screen && grep -q '^Finanças do Jeeves$' emulator/text.txt; then adb shell input keyevent BACK; fi
+  sleep 3
+done
+wait_for '^Desbloquear$' || fail "Refusing to confirm did not keep the tab closed."
 if grep -q '0,55' emulator/text.txt; then fail "The entry shows behind the lock."; fi
 tap 'text="Desbloquear"' && wait_for '^Finanças do Jeeves$' && type_pin && wait_for '0,55$' || fail "What was being typed was lost."
 adb shell locksettings clear --old 1234 >/dev/null
 echo "Lock: opens only with the PIN, closes when leaving, and keeps what was being typed."
 echo "Finances: adds, changes and deletes without Google, counts income, bills and limits, and leaves a damaged file alone."
 
-# A bill due today, still without Google: Today says how many, and nothing that the lock hides.
+# A bill due today, still without Google: the Day screen says how many, and nothing that the lock hides.
 adb shell am force-stop "$package"
 bill_day=$(adb shell date +%Y-%m-%d | tr -d '\r')
 echo "{\"version\":2,\"entries\":[],\"recurring\":[{\"id\":\"b\",\"name\":\"SecretBill\",\"cents\":98765,\"day\":$((10#${bill_day:8:2})),\"kind\":\"EXPENSE\",\"category\":\"home\",\"from\":\"${bill_day:0:7}\"}]}" | app_write no_backup/finances.json
 open_app
-wait_for '^1 conta vence hoje[.]$' || fail "The bill did not show up on the Today screen."
-if grep -qE 'SecretBill|987,65' emulator/text.txt; then fail "Today shows what the lock of Finances hides."; fi
-grep -q '^Vincular Google$' emulator/text.txt || fail "Today does not offer to link Google."
+wait_for '^1 conta vence hoje$' || fail "The bill did not show up on the Day screen."
+if grep -qE 'SecretBill|987,65' emulator/text.txt; then fail "The Day screen shows what the lock of Finances hides."; fi
+scroll_to '^Vincular Google$' || fail "The Day screen does not offer to link Google."
 # The protected window that was just closed takes a moment to leave the screen.
 sleep 3
-if secure_window; then fail "The Today screen cannot be captured, as if it were Finances."; fi
+if secure_window; then fail "The Day screen cannot be captured, as if it were Finances."; fi
 # This picture comes out black, as a protected window would; these tell which one it is.
 adb shell dumpsys window windows > emulator/windows.txt || true
 adb shell dumpsys SurfaceFlinger > emulator/surfaces.txt || true
 picture 19-today-bills
-echo "Bills: counted on the Today screen, without Google and without names or amounts."
+echo "Bills: counted on the Day screen, without Google and without names or amounts."
 
 # What a read of Google would have stored, with an event starting now.
 adb shell am force-stop "$package"
@@ -336,12 +346,12 @@ print(json.dumps({
               {"id": "3", "title": "TaskLater", "due": day(5)}, {"id": "4", "title": "TaskUndated", "due": None}]}))
 PY
 open_app
-wait_for '^EmulatorEvent$' || fail "The stored event did not show up on the Today screen."
+wait_for '^EmulatorEvent$' || fail "The stored event did not show up on the Day screen."
 wait_for 'Mostrando a leitura de' || fail "The failed read did not say that the stored one is showing."
 picture 20-today
-scroll_to '^LateTask$' || fail "The overdue task did not show up on the Today screen."
-tap 'text="Ver mais 2 tarefas"' || { scroll_to '^Ver mais 2 tarefas$' && tap 'text="Ver mais 2 tarefas"'; } || fail "The link to the other tasks did not show up."
-wait_for '^Atrasadas$' || fail "The Tasks screen did not show up."
+scroll_to '^LateTask$' || fail "The overdue task did not show up on the Day screen."
+scroll_to 'Mais 2 tarefas$' && tap 'text="[^"]*Mais 2 tarefas"' || fail "The other tasks did not show up."
+scroll_to '^TaskLater$' || fail "The other tasks did not open."
 picture 21-tasks
 scroll_to '^TaskUndated$' || fail "The undated task did not show up."
 tap 'text="Ajustes"' && wait_for '1 de 1 aparece no app' || fail "Settings did not count the calendar."
@@ -419,7 +429,7 @@ $restored || fail "After the restart, the reminder was not scheduled again."
 adb shell wm dismiss-keyguard || true
 adb shell cmd uimode night yes
 open_app
-wait_for '^Vincular Google$|^Tarefas$' || fail "The app did not open after the restart."
+wait_for '^Vincular Google$|^Dia$' || fail "The app did not open after the restart."
 picture 25-dark
 adb shell cmd uimode night no
 echo "After a restart, the reminder is scheduled again."

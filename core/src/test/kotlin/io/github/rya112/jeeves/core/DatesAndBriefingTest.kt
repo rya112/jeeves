@@ -30,16 +30,6 @@ class DatesAndBriefingTest {
     }
 
     @Test
-    fun `sums up the day`() {
-        assertEquals("Nada marcado para hoje.", daySummary(0, 0, 0))
-        assertEquals("Hoje há 1 compromisso.", daySummary(1, 0, 0))
-        assertEquals("Hoje há 3 compromissos e 2 tarefas, uma delas atrasada.", daySummary(3, 2, 1))
-        assertEquals("Hoje há 5 tarefas, 2 delas atrasadas.", daySummary(0, 5, 2))
-        assertEquals("Hoje há 1 tarefa atrasada.", daySummary(0, 1, 1))
-        assertEquals("Hoje há 2 compromissos e 2 tarefas atrasadas.", daySummary(2, 2, 2))
-    }
-
-    @Test
     fun `time until the next event and time of the read`() {
         fun until(
             from: String,

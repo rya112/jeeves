@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.widthIn
@@ -31,9 +32,10 @@ import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -47,6 +49,7 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
@@ -61,7 +64,6 @@ import java.util.UUID
 
 enum class Screen {
     TODAY,
-    TASKS,
     FINANCES,
     ENTRY,
     RECURRING,
@@ -79,8 +81,7 @@ private enum class Tab(
     val label: String,
     val icon: ImageVector,
 ) {
-    TODAY(Screen.TODAY, "Hoje", Icons.Today),
-    TASKS(Screen.TASKS, "Tarefas", Icons.Tasks),
+    TODAY(Screen.TODAY, "Dia", Icons.Today),
     FINANCES(Screen.FINANCES, "Finanças", Icons.Finances),
     SETTINGS(Screen.SETTINGS, "Ajustes", Icons.Settings),
 }
@@ -89,7 +90,6 @@ private enum class Tab(
 private fun tabOf(screen: Screen): Tab =
     when (screen) {
         Screen.TODAY -> Tab.TODAY
-        Screen.TASKS -> Tab.TASKS
         Screen.FINANCES, Screen.ENTRY, Screen.RECURRING, Screen.RECURRING_ITEM, Screen.LIMIT, Screen.IMPORT, Screen.BACKUP -> Tab.FINANCES
         Screen.SETTINGS, Screen.GOOGLE, Screen.REMINDERS -> Tab.SETTINGS
     }
@@ -170,17 +170,12 @@ fun JeevesScreens(
                         }
                     }
 
-                    Screen.TASKS -> {
-                        Page { TasksScreen(model, go) }
-                    }
-
                     Screen.FINANCES -> {
                         Page {
                             FinancesScreen(
                                 model,
                                 month,
                                 showMonth = { month = it },
-                                add = { open(Screen.ENTRY, UUID.randomUUID().toString()) },
                                 edit = { open(Screen.ENTRY, it.id) },
                                 openRecurring = { go(Screen.RECURRING) },
                                 openImport = { go(Screen.IMPORT) },
@@ -250,7 +245,13 @@ fun JeevesScreens(
             }
         }
         // The keyboard needs the room.
-        if (!typing) TabBar(tabOf(screen), go)
+        if (!typing) {
+            // Damaged data is solved in Finances first: from the other screens, the button leads there.
+            val addEnabled = screen != Screen.ENTRY && !(finances && model.financesRefused)
+            TabBar(tabOf(screen), go, addEnabled) {
+                if (model.financesRefused) go(Screen.FINANCES) else open(Screen.ENTRY, UUID.randomUUID().toString())
+            }
+        }
     }
 }
 
@@ -278,42 +279,63 @@ fun Page(content: @Composable ColumnScope.() -> Unit) =
 @Composable
 fun BackToSettings(go: (Screen) -> Unit) = LinkText("← Ajustes", color = MaterialTheme.colorScheme.onSurfaceVariant) { go(Screen.SETTINGS) }
 
+/** The tabs and, beside them, the entry to add from any screen. */
 @Composable
 private fun TabBar(
     current: Tab,
     go: (Screen) -> Unit,
-) = Column(
-    Modifier.windowInsetsPadding(
-        WindowInsets.navigationBars.union(WindowInsets.displayCutout).only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal),
-    ),
+    addEnabled: Boolean,
+    add: () -> Unit,
+) = Row(
+    Modifier
+        .windowInsetsPadding(
+            WindowInsets.navigationBars.union(WindowInsets.displayCutout).only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal),
+        ).fillMaxWidth()
+        .padding(horizontal = 16.dp, vertical = 6.dp),
+    horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
+    verticalAlignment = Alignment.CenterVertically,
 ) {
-    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp).selectableGroup(),
-        horizontalArrangement = Arrangement.Center,
+        Modifier
+            .weight(1f, fill = false)
+            .widthIn(max = 480.dp)
+            .background(MaterialTheme.colorScheme.inverseSurface, CircleShape)
+            .padding(4.dp)
+            .selectableGroup(),
     ) {
-        for (tab in Tab.entries) {
-            val selected = tab == current
-            val color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-            Column(
-                Modifier
-                    .weight(1f)
-                    .widthIn(max = 200.dp)
-                    .selectable(selected, role = Role.Tab) { go(tab.screen) }
-                    .heightIn(min = 56.dp),
-                verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Icon(tab.icon, contentDescription = null, tint = color)
-                Text(
-                    tab.label,
-                    color = color,
-                    // With large text, smaller rather than cut.
-                    autoSize = TextAutoSize.StepBased(minFontSize = 6.sp, maxFontSize = Type.label.fontSize, stepSize = 0.5.sp),
-                    maxLines = 1,
-                    style = Type.label.copy(fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium),
-                )
-            }
-        }
+        for (tab in Tab.entries) TabItem(tab, tab == current, Modifier.weight(1f)) { go(tab.screen) }
+    }
+    FilledIconButton(add, Modifier.size(64.dp), enabled = addEnabled) {
+        Icon(Icons.Add, "Novo lançamento", Modifier.size(28.dp))
+    }
+}
+
+@Composable
+private fun TabItem(
+    tab: Tab,
+    selected: Boolean,
+    modifier: Modifier,
+    open: () -> Unit,
+) {
+    val color = MaterialTheme.colorScheme.inverseOnSurface.copy(alpha = if (selected) 1f else 0.75f)
+    Column(
+        modifier
+            .clip(CircleShape)
+            .background(MaterialTheme.colorScheme.inverseOnSurface.copy(alpha = if (selected) 0.16f else 0f))
+            .selectable(selected, role = Role.Tab, onClick = open)
+            .heightIn(min = 56.dp)
+            .padding(horizontal = 6.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Icon(tab.icon, contentDescription = null, tint = color)
+        Text(
+            tab.label,
+            color = color,
+            // With large text, smaller rather than cut.
+            autoSize = TextAutoSize.StepBased(minFontSize = 6.sp, maxFontSize = Type.label.fontSize, stepSize = 0.5.sp),
+            maxLines = 1,
+            style = Type.label.copy(fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium),
+        )
     }
 }

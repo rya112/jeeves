@@ -118,22 +118,34 @@ class CalendarTest {
         val birthday = DayEvent("birthday", "birthday", null, null, allDay = true)
         val events = listOf(birthday, on("meeting", "09:00", "10:00"), on("lunch", "12:00", "13:00"), on("gym", "18:00", "19:00"))
 
-        val before = splitDay(events, time("08:35"))
+        val before = dayLine(events, time("08:35"), checkIn = time("18:30"))
         assertEquals(listOf(birthday), before.allDay)
-        assertEquals("meeting" to false, before.focus?.title to before.ongoing)
-        assertEquals(listOf("lunch", "gym"), before.later.map { it.title })
+        assertEquals(listOf("meeting", "lunch", "gym", null), before.ahead.sortedBy { it.event == null }.map { it.event?.title })
+        assertEquals(listOf("09:00", "12:00", "18:00", "18:30"), before.ahead.map { clock(it.at) })
+        assertEquals("Livre até 09:00", before.text)
 
-        val during = splitDay(events, time("12:00"))
-        assertEquals("lunch" to true, during.focus?.title to during.ongoing)
-        assertEquals(listOf("meeting"), during.past.map { it.title })
+        val during = dayLine(events, time("12:00"), checkIn = null)
+        assertEquals(listOf("meeting"), during.earlier.map { it.title })
+        assertEquals(listOf("lunch"), during.ongoing.map { it.title })
+        assertEquals("gym" to "Para hoje", during.next?.title to during.text)
 
-        val after = splitDay(events, time("19:00"))
-        assertNull(after.focus)
-        assertEquals(3, after.past.size)
+        val after = dayLine(events, time("19:00"), checkIn = time("18:30"))
+        assertEquals(3, after.earlier.size)
+        assertEquals(emptyList<DayStop>(), after.ahead)
+        assertEquals("Nada mais com hora marcada", after.text)
 
-        // Without a known end, it is neither the current one nor past.
-        val open = splitDay(listOf(on("shift", "07:00", null)), time("08:00"))
-        assertNull(open.focus)
-        assertEquals(listOf("shift"), open.later.map { it.title })
+        assertEquals("Nada marcado para hoje", dayLine(emptyList(), time("08:00"), checkIn = time("21:30")).text)
+    }
+
+    @Test
+    fun `events without a known start or end on the day's line`() {
+        val shift = DayEvent("shift", "shift", time("07:00"), null, allDay = false)
+        val night = DayEvent("night", "night", null, time("09:00"), allDay = false)
+        val trip = DayEvent("trip", "trip", null, null, allDay = false)
+        val line = dayLine(listOf(night, trip, shift), time("08:00"), checkIn = null)
+        // Without a known end, it is not said to be happening.
+        assertEquals(listOf(shift), line.earlier)
+        assertEquals(listOf(night), line.ongoing)
+        assertEquals(listOf(trip), line.allDay)
     }
 }

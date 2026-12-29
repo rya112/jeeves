@@ -1,12 +1,12 @@
 # Agenda
 
-A tela Hoje e o resumo da manhã mostram os compromissos do Google Agenda. O app só lê: não cria, não muda e não apaga eventos, e nem pede ao Google a permissão de escrever.
+A tela Dia e o resumo da manhã mostram os compromissos do Google Agenda. O app só lê: não cria, não muda e não apaga eventos, e nem pede ao Google a permissão de escrever.
 
 A agenda vem junto com as tarefas, no mesmo [vínculo com a conta Google](google-account.md).
 
 ## O que aparece
 
-- **Tela Hoje**: em destaque, o compromisso de agora ou o próximo. Depois, os de dia todo, os que faltam e, recolhidos em "Mais cedo", os que já passaram.
+- **Tela Dia**: o dia em uma linha, com o mordomo na hora atual. Acima dele, os compromissos que já passaram (a partir de três, recolhidos em "Mais cedo"); abaixo, os que faltam, com destaque para o de agora ou o próximo. Os de dia todo ficam no topo.
 - **Resumo da manhã** ([avisos](reminders.md)): uma linha "📅" com os eventos daquele dia.
 
 Ficam de fora os eventos cancelados, os convites que a pessoa recusou e o "local de trabalho". Eventos repetidos vêm já expandidos pelo Google. Os horários seguem o fuso do celular; os de dia todo ficam no dia marcado em qualquer fuso.

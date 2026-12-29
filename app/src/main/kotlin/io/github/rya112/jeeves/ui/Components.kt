@@ -40,10 +40,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import io.github.rya112.jeeves.core.DayEvent
 import io.github.rya112.jeeves.core.GoogleError
 import io.github.rya112.jeeves.core.Task
-import io.github.rya112.jeeves.core.clock
 import io.github.rya112.jeeves.core.dateLabel
 import io.github.rya112.jeeves.core.isOverdue
 import java.time.LocalDate
@@ -221,19 +219,6 @@ fun TaskList(
         }
     }
 }
-
-@Composable
-fun EventList(events: List<DayEvent>) =
-    Column {
-        for (event in events) {
-            val end = event.endTime
-            ListRow {
-                Text(event.startTime?.let(::clock) ?: "00:00", Modifier.widthIn(min = 48.dp), style = Type.strong)
-                Text(event.title, Modifier.weight(1f))
-                if (end != null) Text("até ${clock(end)}", color = MaterialTheme.colorScheme.onSurfaceVariant, style = Type.small)
-            }
-        }
-    }
 
 /** Opens Android's calendar; `min` is the first day that can be chosen. */
 fun pickDay(
