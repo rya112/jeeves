@@ -246,8 +246,9 @@ fun JeevesScreens(
         }
         // The keyboard needs the room.
         if (!typing) {
-            TabBar(tabOf(screen), go, addEnabled = screen != Screen.ENTRY) {
-                // Damaged data is solved in Finances first.
+            // Damaged data is solved in Finances first: from the other screens, the button leads there.
+            val addEnabled = screen != Screen.ENTRY && !(finances && model.financesRefused)
+            TabBar(tabOf(screen), go, addEnabled) {
                 if (model.financesRefused) go(Screen.FINANCES) else open(Screen.ENTRY, UUID.randomUUID().toString())
             }
         }

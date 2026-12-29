@@ -276,7 +276,8 @@ adb shell am force-stop "$package"
 echo damaged | app_write no_backup/finances.json
 open_app
 tap 'text="Finanças"' && wait_for 'Não foi possível ler os seus dados' || fail "The damaged file was not reported."
-if grep -q 'Novo lançamento' emulator/text.txt; then fail "A new entry is offered over a damaged file."; fi
+tap 'content-desc="Novo lançamento"' && sleep 2 && read_screen || fail "The button to add is gone."
+if grep -q '^Valor$' emulator/text.txt; then fail "A new entry is offered over a damaged file."; fi
 picture 18-damaged
 [ "$(finances | tr -d '\r')" = damaged ] || fail "The damaged file was changed."
 app_sh 'rm no_backup/finances.json'
